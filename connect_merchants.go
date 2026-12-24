@@ -252,7 +252,8 @@ func (a *ConnectBalanceAmounts) Raw() map[string]any { return a.raw }
 // MerchantTransaction is a ledger row of a seller. For a seller you onboarded the list
 // also holds refunds, captures and balance charges: their PaymentID has a prefix (e.g.
 // ZWROT-, CAPTURE-, CHARGE-) and the value can be negative, so the sum of the values
-// is the net movement, not the sales.
+// is the net movement, not the sales. A refund of a Connect payment adds no row, it only
+// raises RefundedAmountMinor.
 type MerchantTransaction struct {
 	raw map[string]any
 }

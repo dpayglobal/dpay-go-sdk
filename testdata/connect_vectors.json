@@ -259,7 +259,7 @@
         {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/finalize", "query": {}, "headers": {}, "body": {}},
          "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true}, "missing": ["bank.account_missing", "documents.required"]}}}
       ],
-      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "missing": ["bank.account_missing", "documents.required"]}, "derived": {"is_complete": false}}
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true, "expires_at": null}, "missing": ["bank.account_missing", "documents.required"]}, "derived": {"is_complete": false}}
     },
     {
       "name": "onboarding_finalize_complete",
@@ -268,7 +268,7 @@
         {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/finalize", "query": {}, "headers": {}, "body": {}},
          "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "awaiting_signature", "next_action": {"type": "continue_onboarding", "status": "awaiting_signature", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true}, "missing": []}}}
       ],
-      "expect": {"result": {"status": "awaiting_signature", "missing": []}, "derived": {"is_complete": true}}
+      "expect": {"result": {"status": "awaiting_signature", "next_action": {"type": "continue_onboarding", "status": "awaiting_signature", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true, "expires_at": null}, "missing": []}, "derived": {"is_complete": true}}
     },
     {
       "name": "onboarding_company_update",
@@ -1266,6 +1266,15 @@
       "expect": {"result": {"status": "success", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
     },
     {
+      "name": "payouts_create_longest_key",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}}}}
+      ],
+      "expect": {"result": {"status": "success", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
       "name": "payouts_create_submitted_is_202",
       "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
       "exchanges": [
@@ -1367,6 +1376,12 @@
     {
       "name": "payouts_create_rejects_empty_key",
       "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": ""}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payouts_create_rejects_too_long_key",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
       "exchanges": [],
       "expect": {"error": {"class": "value_error"}}
     },

@@ -256,7 +256,8 @@ type ConnectPayoutService struct {
 // payout has finished orders another one. A new attempt after a failed payout needs a new
 // key. The SDK never repeats a request on its own.
 //
-// idempotencyKey has 1-100 characters: letters, digits, "_", ".", ":" and "-".
+// idempotencyKey has 1-100 characters: letters, digits, "_", ".", ":" and "-"; it is
+// unique across all your sellers.
 func (s *ConnectPayoutService) Create(ctx context.Context, ref, idempotencyKey string) (*ConnectPayoutResult, error) {
 	path, err := sellerPath("/merchants", ref, "/payouts")
 	if err != nil {

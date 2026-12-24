@@ -498,7 +498,7 @@ if preview.CanRequest() {
     refund.IsSucceeded() // IsFailed(), IsPending() - wtedy powtórz z tym samym kluczem
 }
 
-payout, err := connect.Payouts.Create(ctx, "seller-42", "payout-2026-12-01") // całe dostępne saldo
+payout, err := connect.Payouts.Create(ctx, "seller-42", "payout-seller-42-2026-12-01") // całe dostępne saldo
 if err != nil {
     return err
 }
