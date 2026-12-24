@@ -25,7 +25,7 @@ type BaseURLs struct {
 	Gateway string
 }
 
-// Option configures a Client.
+// Option configures a Client or a ConnectClient.
 type Option func(*clientConfig)
 
 type clientConfig struct {
@@ -85,10 +85,9 @@ type Client struct {
 	// Events reads the event history the webhooks deliver.
 	Events *EventService
 
-	service    string
-	checksum   wire.Checksum
-	baseURLs   wire.BaseURLs
-	httpClient HTTPDoer
+	transport
+	service  string
+	checksum wire.Checksum
 }
 
 // New returns a Client for a payment point identified by service and its secret hash.
@@ -100,24 +99,14 @@ func New(service, secretHash string, opts ...Option) (*Client, error) {
 		return nil, newValidationError(`Option "secret_hash" is required and must be a non-empty string`)
 	}
 
-	config := &clientConfig{timeout: defaultTimeout}
-	for _, apply := range opts {
-		apply(config)
+	transport, err := newTransport(opts)
+	if err != nil {
+		return nil, err
 	}
-	if config.err != nil {
-		return nil, config.err
-	}
-
-	httpClient := config.httpClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: config.timeout, CheckRedirect: doNotFollowRedirects}
-	}
-
 	client := &Client{
-		service:    service,
-		checksum:   wire.NewChecksum(secretHash),
-		baseURLs:   wire.NewBaseURLs(config.baseURLs.APIPayments, config.baseURLs.Panel, config.baseURLs.Gateway),
-		httpClient: httpClient,
+		transport: transport,
+		service:   service,
+		checksum:  wire.NewChecksum(secretHash),
 	}
 	client.Payments = &PaymentService{client: client}
 	client.Refunds = &RefundService{client: client}
@@ -133,6 +122,33 @@ func New(service, secretHash string, opts ...Option) (*Client, error) {
 // Service returns the payment point name the client authenticates as.
 func (c *Client) Service() string {
 	return c.service
+}
+
+// panelService returns the service name for a panel (/api/v1/pbl/*) request
+// body, trimmed the way the API trims it (wire.ServerTrim). The configured
+// value itself is unchanged and still goes untrimmed to api-payments.
+func (c *Client) panelService() (string, error) {
+	return requiredPanelString(c.service, "service")
+}
+
+// signPanelBody returns a panel (/api/v1/pbl/*) body ready to send: every
+// string trimmed the way the API trims it before it verifies the checksum
+// (wire.ServerTrim), then signed with the ordered-body checksum over the
+// values as sent.
+func (c *Client) signPanelBody(body *wire.Body) *wire.Body {
+	trimmed := wire.TrimBody(body)
+	trimmed.Set("checksum", c.checksum.OrderedBody(trimmed))
+	return trimmed
+}
+
+// requiredPanelString returns the trimmed value of a required panel field; it
+// fails when nothing is left (the API would answer 422).
+func requiredPanelString(value, field string) (string, error) {
+	trimmed := wire.ServerTrim(value)
+	if trimmed == "" {
+		return "", newValidationError(field + " must not be empty")
+	}
+	return trimmed, nil
 }
 
 // doNotFollowRedirects makes the default transport surface a redirect as the
@@ -154,6 +170,10 @@ func Int(i int) *int { return &i }
 
 // Int64 returns a pointer to i, for optional int64 fields.
 func Int64(i int64) *int64 { return &i }
+
+// Ptr returns a pointer to value, for optional fields of any other type, e.g.
+// Amount: dpay.Ptr(dpay.PLN(1000)).
+func Ptr[T any](value T) *T { return &value }
 
 // TimestampOption overrides the timestamp an operation would otherwise read from the clock.
 type TimestampOption func(*int64)

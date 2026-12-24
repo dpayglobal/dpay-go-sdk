@@ -36,6 +36,34 @@ func ExampleClient() {
 	}
 }
 
+func ExampleConnectClient() {
+	connect, err := dpay.NewConnect("dp_test_EXAMPLE0000000000000000000Fake2z0WAs")
+	if err != nil {
+		panic(err)
+	}
+
+	// Store the key before sending: after a network error repeat the call with the same one.
+	payment, err := connect.Payments.Register(context.Background(), "seller-42", &dpay.RegisterPaymentRequest{
+		Amount:          dpay.PLN(10000),
+		TransactionType: dpay.TransactionTypeTransfers,
+		URLs: dpay.ReturnURLs{
+			Success: "https://platforma.pl/sukces",
+			Fail:    "https://platforma.pl/blad",
+		},
+		ConnectFee: &dpay.ConnectFee{Amount: dpay.Ptr(dpay.PLN(500))},
+	}, "order-1234-1")
+
+	var rejected *dpay.PaymentRejectedError
+	if errors.As(err, &rejected) {
+		fmt.Println("declined, a new attempt needs a new key")
+		return
+	}
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("redirect to", payment.RedirectURL())
+}
+
 func ExampleVerifyIPN() {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
@@ -49,8 +77,16 @@ func ExampleVerifyIPN() {
 			http.Error(w, "invalid signature", http.StatusBadRequest)
 			return
 		}
-		if event.IsTransfer() {
+		switch {
+		case event.IsTransfer():
 			markOrderAsPaid(event.ID(), event.Amount())
+		case event.IsAliasUpdate():
+			// Without an alias IPN URL alias changes come here too. Their alias
+			// fields are not signed: confirm the state before acting on it.
+			alias := event.AliasUpdate()
+			if alias.AliasType() == dpay.AliasTypePayID && !alias.IsActive() {
+				fmt.Println("check client.Recurring.Status for payment", event.ID())
+			}
 		}
 		fmt.Fprint(w, dpay.IPNAck)
 	}
@@ -125,6 +161,22 @@ func ExampleEventService_Iterate() {
 	}
 }
 
+func ExamplePayoutService_Iterate() {
+	client, _ := dpay.New("my_shop", "secret_hash")
+	processed := dpay.PayoutStateProcessed
+	payouts := client.Payouts.Iterate(context.Background(), &dpay.PayoutListParams{
+		DateFrom: dpay.String("2026-08-01"),
+		State:    &processed,
+	})
+	for payouts.Next() {
+		payout := payouts.Payout()
+		fmt.Println(payout.ID(), payout.Net(), payout.Currency())
+	}
+	if err := payouts.Err(); err != nil {
+		fmt.Println(err)
+	}
+}
+
 func ExampleAPIError() {
 	client, _ := dpay.New("my_shop", "secret_hash")
 	_, err := client.Payments.Details(context.Background(), "tx-1")
@@ -138,6 +190,9 @@ func ExampleAPIError() {
 		var apiErr *dpay.APIError
 		if errors.As(err, &apiErr) {
 			fmt.Println(apiErr.HTTPStatus, apiErr.FieldErrors)
+			if apiErr.CardError != nil {
+				fmt.Println("card declined:", apiErr.CardError.DeclineCode, apiErr.TransactionID)
+			}
 		}
 	}
 }

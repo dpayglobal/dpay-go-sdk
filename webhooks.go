@@ -33,6 +33,23 @@ func MerchantEventTypes() []WebhookEventType {
 	}
 }
 
+// PartnerEventTypes returns the events sent only to the endpoints of a dpay
+// Connect partner, which can also subscribe to every merchant event. They are not
+// available in the Events API or in the webhook object of a request.
+func PartnerEventTypes() []WebhookEventType {
+	return []WebhookEventType{
+		WebhookEventTypeMerchantUpdated,
+		WebhookEventTypeReverificationSubmitted,
+		WebhookEventTypeInvitationIdentityVerified,
+		WebhookEventTypeInvitationCompleted,
+		WebhookEventTypeInvitationSigned,
+		WebhookEventTypeAuthorizationRevoked,
+		WebhookEventTypeConnectSellerAgreementAccepted,
+		WebhookEventTypePartnerPayoutPaid,
+		WebhookEventTypePartnerPayoutDeclined,
+	}
+}
+
 // PaymentRegistrationEventTypes returns the events allowed in the webhook
 // object of a payment registration.
 func PaymentRegistrationEventTypes() []WebhookEventType {
@@ -79,8 +96,9 @@ func assertEventsAllowed(events, allowed []WebhookEventType, context string) err
 
 // WebhookTarget is a per-request webhook address: the webhook object of a
 // payment registration, a refund or a card capture. The events of that payment
-// go to this URL, signed with the webhook secret of the service, on top of the
-// endpoints set in the panel.
+// go to this URL, signed with the webhook secret of the service (dpay Connect:
+// with the partner's secret for request addresses), on top of the endpoints set in
+// the panel.
 type WebhookTarget struct {
 	// URL is an https:// address of at most 500 characters.
 	URL string
@@ -132,6 +150,11 @@ const DefaultWebhookTolerance = 300 * time.Second
 // base64-decoded secret without the whsec_ prefix. During a secret rotation dpay
 // sends two signatures separated by a space - one match is enough. The zero
 // value of Tolerance and Now means DefaultWebhookTolerance and time.Now.
+//
+// A secret belongs to the address that received the event: every endpoint has its
+// own, and the address given in a payment registration has a separate one (a dpay
+// Connect partner generates it in the partner portal). When one URL handles both,
+// list both secrets.
 type WebhookVerifier struct {
 	// Secrets are the whsec_ secrets of the endpoint (or of the service for a
 	// per-request webhook); list both during a rotation.
@@ -260,8 +283,10 @@ func isASCIISpace(character rune) bool {
 
 // WebhookEvent is the envelope of a webhook event or of an Events API entry:
 // {id, type, api_version, created, livemode, service, [merchant_ref], data: {object}}.
-// The object (payment, refund, recurring_payment, payout) stays a map, with
-// amounts in minor units.
+// Object returns data.object as a map (amounts in minor units); Payment,
+// Refund, RecurringPayment and Payout return it typed. Events sent only to a dpay
+// Connect partner have Merchant, Reverification, Authorization,
+// ConnectSellerAgreement, Invitation and PartnerPayout.
 type WebhookEvent struct {
 	raw map[string]any
 }
@@ -294,10 +319,13 @@ func (e *WebhookEvent) IsLivemode() bool {
 	return !ok || livemode
 }
 
-// Service returns the service name, empty for account events (payouts) and test events.
+// Service returns the service name, empty for account events (payouts), partner
+// events and test events.
 func (e *WebhookEvent) Service() string { return strictString(e.raw, "service") }
 
-// MerchantRef returns the merchant reference, present only in events sent to a dpay Connect partner.
+// MerchantRef returns your reference of the seller (the ref of ConnectClient),
+// present only in events sent to a dpay Connect partner; empty for the partner's own
+// payouts and test events.
 func (e *WebhookEvent) MerchantRef() string { return strictString(e.raw, "merchant_ref") }
 
 // Object returns data.object, an empty map when the event carries none.
@@ -306,7 +334,8 @@ func (e *WebhookEvent) Object() map[string]any {
 }
 
 // ObjectType returns data.object.object: payment, refund, recurring_payment,
-// payout or webhook_endpoint.
+// payout or webhook_endpoint, and for a dpay Connect partner also merchant,
+// reverification, authorization, connect_seller_agreement, invitation or partner_payout.
 func (e *WebhookEvent) ObjectType() string { return strictString(e.Object(), "object") }
 
 // Raw returns the decoded envelope.
