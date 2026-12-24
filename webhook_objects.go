@@ -1,7 +1,7 @@
 package dpay
 
 // Typed views of data.object of a webhook event (WebhookEvent.Payment,
-// Refund, RecurringPayment and Payout). Common parsing rules: a string field is
+// Refund, RecurringPayment, Payout and the objects of dpay Connect). Common parsing rules: a string field is
 // taken when it is a JSON string or integer, else empty; an amount is a JSON
 // integer in minor units (else 0) in the currency of the object (PLN when it is
 // missing or invalid); a nested object is a map or nil.
@@ -146,7 +146,8 @@ type RefundObject struct {
 	raw map[string]any
 }
 
-// ID returns the refund id, empty for a refund rejected before it was created.
+// ID returns the refund id (for a dpay Connect refund equal to ConnectRefund.ID),
+// empty for a refund rejected before it was created.
 func (r *RefundObject) ID() string { return stringOrInt(r.raw, "id") }
 
 // Payment returns the id of the refunded payment.

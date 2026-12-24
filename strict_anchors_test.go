@@ -30,6 +30,11 @@ func TestValidationPatternsMatchTheWholeString(t *testing.T) {
 		"header name": {headerNamePattern, "X-Id"},
 		"message id":  {refundMessageIDPattern, "RET"},
 		"email":       {emailPattern, "jan@example.com"},
+
+		"connect api key":          {connectAPIKeyPattern, connectTestKey},
+		"connect path":             {connectPathPattern, "shop-1001"},
+		"connect registration key": {connectRegistrationKeyPattern, "order 1001"},
+		"connect operation key":    {connectOperationKeyPattern, "refund-1001"},
 	}
 	for name, testCase := range patterns {
 		if !testCase.pattern.MatchString(testCase.valid) {

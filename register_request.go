@@ -116,6 +116,10 @@ type RegisterPaymentRequest struct {
 	// control characters (surrounding spaces are trimmed), returned as
 	// references.merchant in webhooks. It does not enter the checksum.
 	Reference *string
+
+	// ConnectFee is the partner fee of this payment. Only for payments registered
+	// with ConnectClient - Client rejects a request that carries it.
+	ConnectFee *ConnectFee
 }
 
 // Validate reports the first problem with the request, using the same messages
@@ -212,6 +216,11 @@ func (r *RegisterPaymentRequest) Validate() error {
 	}
 	if r.DeviceInfo != nil {
 		if err := r.DeviceInfo.Validate(); err != nil {
+			return err
+		}
+	}
+	if r.ConnectFee != nil {
+		if err := r.ConnectFee.Validate(); err != nil {
 			return err
 		}
 	}
@@ -337,13 +346,66 @@ type presentField struct {
 	present bool
 }
 
+// toBody returns the body of a merchant registration (Client), without the checksum.
 func (r *RegisterPaymentRequest) toBody(service string) (*wire.Body, error) {
+	if r.ConnectFee != nil {
+		return nil, newValidationError("A Connect fee can be used only with ConnectClient")
+	}
 	if err := r.Validate(); err != nil {
 		return nil, err
 	}
-
 	body := wire.NewBody()
 	body.Set("service", service)
+	r.setFields(body)
+	return body, nil
+}
+
+// toConnectBody returns the body of an on-behalf registration (ConnectClient): no
+// service and no checksum.
+func (r *RegisterPaymentRequest) toConnectBody() (*wire.Body, error) {
+	if r == nil {
+		return nil, newValidationError("Payment request is required")
+	}
+	if err := r.validateConnectScope(); err != nil {
+		return nil, err
+	}
+	if err := r.Validate(); err != nil {
+		return nil, err
+	}
+	body := wire.NewBody()
+	r.setFields(body)
+	if r.ConnectFee != nil {
+		body.Set("connect", r.ConnectFee.toBody())
+	}
+	return body, nil
+}
+
+// validateConnectScope rejects what dpay Connect does not support; the choice of
+// payment methods is checked by the API.
+func (r *RegisterPaymentRequest) validateConnectScope() error {
+	if err := validateConnectMoney(r.Amount, "Payment amount"); err != nil {
+		return err
+	}
+	if r.TransactionType != TransactionTypeTransfers {
+		return newValidationError(`dpay Connect supports only transactionType "transfers"`)
+	}
+	for _, unsupported := range []presentField{
+		{"payout", r.Payout != nil},
+		{"authorize_only", r.AuthorizeOnly != nil && *r.AuthorizeOnly},
+		{"recurring_registration", r.RecurringRegistration != nil},
+		{"recurring_alias", r.RecurringAlias != nil},
+		{"register_card_recurring", r.CardRecurring != nil},
+		{"card_recurring_alias", r.CardRecurringAlias != nil},
+		{"card_recurring_operation", r.CardRecurringOperation != ""},
+	} {
+		if unsupported.present {
+			return newValidationError(unsupported.name + " is not supported by dpay Connect")
+		}
+	}
+	return nil
+}
+
+func (r *RegisterPaymentRequest) setFields(body *wire.Body) {
 	body.Set("value", r.Amount.String())
 	body.Set("transactionType", string(r.TransactionType))
 	body.Set("url_success", r.URLs.Success)
@@ -428,7 +490,6 @@ func (r *RegisterPaymentRequest) toBody(service string) (*wire.Body, error) {
 	if r.Reference != nil {
 		body.Set("reference", php.Trim(*r.Reference))
 	}
-	return body, nil
 }
 
 func setFlag(body *wire.Body, key string, flag *bool) {

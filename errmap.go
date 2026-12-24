@@ -8,11 +8,15 @@ import (
 
 func mapAPIError(response apiResponse) error {
 	data, _ := response.decodeJSONObject()
+	// One API error family nests the code and the message: {"error": {"code", "message"}}
+	nested := objectField(data, "error")
 
 	message := "Unexpected API error"
 	if value, ok := data["message"].(string); ok {
 		message = value
 	} else if value, ok := data["msg"].(string); ok {
+		message = value
+	} else if value, ok := nested["message"].(string); ok {
 		message = value
 	}
 
@@ -21,6 +25,8 @@ func mapAPIError(response apiResponse) error {
 	if value, ok := data["code"].(string); ok {
 		errorCode = value
 	} else if value, ok := data["errorcode"].(string); ok {
+		errorCode = value
+	} else if value, ok := nested["code"].(string); ok {
 		errorCode = value
 	}
 	reason, _ := data["reason"].(string)

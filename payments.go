@@ -117,6 +117,7 @@ type RegisteredPayment struct {
 	transactionID string
 	message       string
 	ipksef        string
+	replay        bool
 }
 
 // registeredPaymentFromAPI maps a registration response; currency is the
@@ -154,6 +155,10 @@ func (p *RegisteredPayment) IsPaid() bool { return p.message == "Transaction pai
 
 // IsInlineProcessing reports whether the payment is being processed without a redirect.
 func (p *RegisteredPayment) IsInlineProcessing() bool { return p.message == "Internal processing" }
+
+// IsIdempotentReplay reports that no new payment was registered: the API repeated
+// its answer to an earlier request with the same idempotency key (ConnectClient only).
+func (p *RegisteredPayment) IsIdempotentReplay() bool { return p.replay }
 
 // IPKSeF returns the KSeF invoice identifier, empty when the response carries none.
 func (p *RegisteredPayment) IPKSeF() string { return p.ipksef }

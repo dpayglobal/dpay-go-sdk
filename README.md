@@ -45,7 +45,7 @@ if url := payment.RedirectURL(); url != "" {
 
 Pola opcjonalne są wskaźnikami. `nil` pomija pole, a `dpay.Bool(false)` wysyła
 `false` - to rozróżnienie ma znaczenie dla API. Do budowania wskaźników służą
-`dpay.String`, `dpay.Bool`, `dpay.Int` i `dpay.Int64`.
+`dpay.String`, `dpay.Bool`, `dpay.Int` i `dpay.Int64`, a dla innych typów `dpay.Ptr`.
 
 ## Waluta
 
@@ -390,6 +390,147 @@ client.Cards.Cancel(ctx, transactionID, nil)
 
 Wynik capture przychodzi zdarzeniem `payment.captured` - IPN typu `capture` nie jest już wysyłany.
 
+## dpay Connect
+
+`ConnectClient` jest dla platform (partnerów), które zakładają konta sprzedawcom i działają w ich imieniu. Ma własny
+klucz API - bez nazwy serwisu, Secret Hash i sum kontrolnych - i nie zmienia nic w `Client`.
+
+```go
+connect, err := dpay.NewConnect("dp_test_...")
+```
+
+Sprzedawcę wskazuje Twoja referencja (`ref`): litery, cyfry, `.`, `_` i `-`, najwyżej 128 znaków. O trybie (sandbox
+czy produkcja) decyduje konto partnera, nie prefiks klucza.
+
+### Onboarding sprzedawcy
+
+```go
+consents, err := connect.Consents.List(ctx, "") // pokaż zgody sprzedawcy: Title(), ContentMarkdown()
+
+_, err = connect.Onboarding.Create(ctx, &dpay.OnboardingRequest{
+    PartnerExternalRef: "seller-42",
+    FirstName:          dpay.String("Jan"),
+    LastName:           dpay.String("Przykładowy"),
+    Email:              dpay.String("jan@sprzedawca.example"),
+    Phone:              dpay.String("500600700"),
+    Consents:           []int64{1, 2}, // ID() zaakceptowanych zgód
+})
+_, err = connect.Onboarding.UpdateCompany(ctx, "seller-42", &dpay.ConnectCompany{
+    HasNIP:      dpay.Bool(true),
+    NIP:         dpay.String("..."),
+    CompanyName: dpay.String("..."),
+    // ...
+})
+
+finalization, err := connect.Onboarding.Finalize(ctx, "seller-42")
+if err != nil {
+    return err
+}
+if next := finalization.NextAction(); next != nil && next.URL() != "" {
+    http.Redirect(w, r, next.URL(), http.StatusSeeOther) // dalszy krok na stronie dpay
+}
+```
+
+Dane segmentów to struktury z polami API; sprawdza je API (`APIError.FieldErrors`), a każda aktualizacja zastępuje
+cały segment. `nil` pomija pole, a `dpay.Bool(false)`, `dpay.String("")` i pusta lista są wysyłane. Pole, które ma mieć
+wartość `null`, podaj z nazwy w `NullFields`, np. `NullFields: []string{"apartment_number"}`. Pozostałe metody:
+`UpdateBankAccount()`, `UpdateIdentity()`, `UpdateRepresentation()`, `UploadDocument()` (`NewConnectDocument`,
+`NewRegulatedDocument`), `AddBeneficiary()`, `RemoveBeneficiary()`, a także `connect.Invitations` (zaproszenia
+reprezentantów i beneficjentów) i `connect.Activation` (opłata aktywacyjna i sprawdzenie właściciela rachunku).
+
+### Płatność w imieniu sprzedawcy
+
+```go
+payment, err := connect.Payments.Register(ctx, "seller-42", &dpay.RegisterPaymentRequest{
+    Amount:          dpay.PLN(10000),
+    TransactionType: dpay.TransactionTypeTransfers,
+    URLs:            urls,
+    Description:     dpay.String("Zamówienie #1234"),
+    ConnectFee:      &dpay.ConnectFee{Amount: dpay.Ptr(dpay.PLN(500))}, // opcjonalnie: Twoja opłata za tę płatność
+}, "order-1234-1")
+
+var rejected *dpay.PaymentRejectedError
+if errors.As(err, &rejected) {
+    // odmowa jest zapisana pod tym kluczem - kolejna próba potrzebuje nowego, np. "order-1234-2"
+    return err
+}
+if err != nil {
+    return err
+}
+payment.RedirectURL()
+payment.IsIdempotentReplay() // true - płatność z wcześniejszego żądania z tym kluczem
+```
+
+Connect obsługuje PLN i `TransactionTypeTransfers`. Zlecenie wypłaty, preautoryzację i płatności cykliczne SDK
+odrzuca przed wysłaniem.
+
+### Klucze idempotencji
+
+Klucz jest wymagany w `Payments.Register()`, `Refunds.Create()` i `Payouts.Create()`, a SDK nigdy nie tworzy go
+sam i nie ponawia żądań (wyłącza też samoczynne powtórzenie przez `net/http` po zerwanym połączeniu). Zapisz go przed
+wysłaniem:
+
+- błąd sieci (`ErrTransport`) lub 5xx (`ErrServer`) - powtórz z tym samym kluczem i tymi samymi danymi;
+- `PAYMENT_IN_PROGRESS` lub `PAYMENT_PENDING_RECONCILIATION` (`APIError.ErrorCode`, HTTP 409) - wynik nie jest jeszcze
+  znany, nie używaj nowego klucza;
+- odmowa płatności, nieudany zwrot lub nieudana wypłata - nowa próba potrzebuje nowego klucza.
+
+Wypłata bez obiektu wypłaty w odpowiedzi (`Payout()` zwraca `nil`) nie jest chroniona kluczem: powtórka po
+zakończeniu pierwszej zleca kolejną wypłatę dostępnego salda.
+
+### Zwroty, wypłaty i dane sprzedawcy
+
+```go
+refundRequest := &dpay.ConnectRefundRequest{
+    TransactionID: payment.TransactionID(),
+    Amount:        dpay.Ptr(dpay.PLN(2500)), // nil zwraca wszystko, co jeszcze nie zostało zwrócone
+    Reason:        dpay.String("Zwrot towaru"),
+}
+preview, err := connect.Refunds.Preview(ctx, "seller-42", refundRequest)
+if err != nil {
+    return err
+}
+if preview.CanRequest() {
+    refund, err := connect.Refunds.Create(ctx, "seller-42", refundRequest, "refund-77")
+    if err != nil {
+        return err
+    }
+    refund.IsSucceeded() // IsFailed(), IsPending() - wtedy powtórz z tym samym kluczem
+}
+
+payout, err := connect.Payouts.Create(ctx, "seller-42", "payout-seller-42-2026-12-01") // całe dostępne saldo
+if err != nil {
+    return err
+}
+payout.IsFailed()
+
+seller, err := connect.Merchants.Get(ctx, "seller-42")
+if err != nil {
+    return err
+}
+seller.Balance() // nil dla sprzedawcy, który miał już konto dpay - wtedy ConnectBalance()
+
+transactions := connect.Merchants.IterateTransactions(ctx, "seller-42", nil)
+for transactions.Next() {
+    transactions.Item().Value() // np. "100.00"; RefundedAmountMinor() - grosze
+}
+if err := transactions.Err(); err != nil {
+    return err
+}
+
+frame, err := connect.Merchants.AccountFrame(ctx, "seller-42") // EmbedURL() - panel sprzedawcy do osadzenia w iframe
+```
+
+Nieudany zwrot i nieudana wypłata to wynik, nie błąd - sprawdź `IsFailed()`. Zwroty płatności produkcyjnych API
+odrzuca obecnie kodem `CONNECT_LIVE_REFUND_NOT_READY`.
+
+### Webhooki partnera
+
+`WebhookVerifier` działa tak samo jak dla sprzedawcy. Zdarzenia partnera (`PartnerEventTypes()`) mają obiekty
+`Merchant()`, `Reverification()`, `Authorization()`, `ConnectSellerAgreement()`, `Invitation()` i `PartnerPayout()`,
+a sprzedawcę wskazuje `MerchantRef()`. Endpoint partnera i adres podany w płatności (`Webhook`) mają różne sekrety
+`whsec_...` - weryfikuj każdy adres jego sekretem.
+
 ## Obsługa błędów
 
 Rodzaj błędu rozpoznaje się przez `errors.Is`, a szczegóły przez `errors.As`.
@@ -449,6 +590,10 @@ Odmowa karty z HTTP 200 (`success: false`) to `*CardPaymentError`: `ErrorCode` t
 | `WithHTTPClient` | `HTTPDoer` | Własny transport - proxy, retry, instrumentacja, testy |
 | `WithBaseURLs` | `BaseURLs` | Nadpisanie hostów API: `APIPayments` (`api_payments`), `Panel` (`panel`), `Gateway` (`gateway`) |
 
+`dpay.NewConnect(apiKey)` przyjmuje klucz API partnera (`dp_live_...` lub `dp_test_...`) zamiast nazwy serwisu
+i Secret Hash; opcje są takie same. Żądania `ConnectClient` mają ten klucz w nagłówku `Authorization` - własny
+transport nie powinien go logować.
+
 `HTTPDoer` to jednometodowy interfejs `Do(*http.Request) (*http.Response, error)`,
 który `*http.Client` spełnia bez adaptera. Retry i timeouty per żądanie
 konfiguruje się własnym `http.Client` lub `RoundTripper`. Anulowanie przez
@@ -496,7 +641,8 @@ wire-protocol: te same ścieżki, ta sama kolejność pól w body, te same check
 i podpisy IPN. Parytet jest mierzony, nie deklarowany - testy porównują żądania
 bajt w bajt z wektorami wygenerowanymi z żywego SDK PHP, a sumy kontrolne
 i podpisy webhooków oraz IPN ze wspólnymi wektorami wszystkich SDK dpay
-(`testdata/api_vectors.json`).
+(`testdata/api_vectors.json`). Przypadki dpay Connect są wspólne dla wszystkich SDK
+(`testdata/connect_vectors.json`).
 
 ## Licencja
 

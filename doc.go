@@ -7,12 +7,15 @@ then use one of its eight services:
 	client, err := dpay.New("my_shop", "secret_hash")
 	payment, err := client.Payments.Register(ctx, request)
 
+A platform that works on behalf of its sellers (dpay Connect) uses NewConnect
+with its partner API key instead; both clients can live side by side.
+
 Verify webhooks with VerifyWebhook (or a configured WebhookVerifier) on the raw
 request body, and IPN notifications with VerifyIPN.
 
 Optional request fields are pointers: nil omits the field, while dpay.Bool(false)
-sends false explicitly. Use dpay.String, dpay.Bool, dpay.Int and dpay.Int64 to
-build them.
+sends false explicitly. Use dpay.String, dpay.Bool, dpay.Int, dpay.Int64 and
+dpay.Ptr to build them.
 
 Errors are classified with errors.Is against the package sentinels and inspected
 with errors.As on *APIError. A *TransportError means the request never reached

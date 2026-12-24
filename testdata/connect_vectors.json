@@ -1,0 +1,1512 @@
+{
+  "_format": {
+    "about": "Shared test cases of the dpay Connect client. The file is byte-identical in every dpay SDK; run every case. All keys, ids and people are invented.",
+    "setup": "Create the Connect client with api_key and default base URLs, and an HTTP client that records requests and returns the queued responses.",
+    "api_keys": "Creating a client with every key in valid must succeed, with every key in invalid it must fail with value_error, and the key must not appear in the message.",
+    "case.call": "service is the property of the client and method its method, in camelCase; adapt only the letter case. args are named by API fields. An absent arg is not passed. data is the plain object passed to the method, sent as given (null stays null, an absent key is not sent).",
+    "case.call.args.request": "Build it with the request builder of the SDK. Amounts are integers in minor units: value_minor with currency (PLN when absent) becomes the money value, amount_minor, fee_amount_minor, paid_amount_minor and fee_gross_minor are PLN. An absent value_minor means no amount (full refund). Other keys are API field names. connect: {} is a fee without amount and allocation.",
+    "case.call.args.document": "content_base64 has to be decoded and passed as raw bytes. With document_id use the form for a regulated document.",
+    "case.exchanges": "Requests expected in this order, each with the response to return. An empty list means that nothing may be sent (the error is raised locally). There must be no other requests.",
+    "request.host, request.path": "path is the encoded path without the query. The scheme is https.",
+    "request.query": "Decoded parameters as strings, compared as a whole. {} means a URL without a query.",
+    "request.headers": "Connect headers only. On-Behalf-Of and Idempotency-Key must have these values, and must not be sent when they are not listed. Every request also has Authorization: Bearer <api_key> and Accept: application/json.",
+    "request.body": "Parsed JSON, compared as a whole: an absent key is not the same as null, {} is not the same as []. null means no body at all and no Content-Type; otherwise Content-Type is application/json.",
+    "response": "status, headers and body (send it as JSON) or raw_body (send it as text).",
+    "expect.result": "What the returned model must give through its typed accessors (not the raw body), in the shape of the API response. Compare only the listed keys, recursively; lists must have the same length and order. null means that the accessor returns null. For iterate methods it is the list of all items; for methods returning a list it is wrapped like the response (data or invitations).",
+    "expect.result values": "Decimal strings and *_minor integers keep the type of the API. JSON numbers without _minor (balance, available, activation amount) are PLN; if the SDK turns them into money, convert back before comparing. declined is a boolean in SDK models.",
+    "expect.derived": "Helpers of the model: is_final, is_succeeded, is_failed, is_pending, is_idempotent_replay, is_paid, is_inline_processing, is_simulated, is_complete, has_more (a next page exists), redirect_url (null when msg is not a URL).",
+    "expect.error": "Compare the listed keys: class, status (HTTP), code (null = none), message (the message of the API), fields (field errors, always lists of strings), transaction_id, retry_after (seconds, null = none), is_idempotent_replay.",
+    "expect.error.class": "value_error = local argument error, api_error = the base API error (not one of its subclasses), authentication_error 401, access_denied_error 403, not_found_error 404, invalid_request_error 400 and 422, rate_limit_error 429, api_server_error 5xx and unusable 2xx bodies, payment_rejected_error = declined payment with HTTP 200, signature_verification_error.",
+    "webhooks": "Verify every delivery with the listed secrets at the time now. expect: accessors of the event; object lists the fields of the typed object without the object key; amounts are integers in minor units. event_types.partner are the types available only to a partner, event_types.merchant must stay as it was."
+  },
+  "api_key": "dp_test_EXAMPLE0000000000000000000Fake2z0WAs",
+  "api_keys": {"valid": ["dp_test_EXAMPLE0000000000000000000Fake2z0WAs", "dp_live_EXAMPLE0000000000000000000Fake1NrR2P"], "invalid": ["", "dp_test_short", "dp_test_EXAMPLE0000000000000000000Fake2z0WAs\n", " dp_test_EXAMPLE0000000000000000000Fake2z0WAs", "dp_test_EXAMPLE0000000000000000000Fake2z0WA", "dp_test_EXAMPLE0000000000000000000Fake2z0WAs0", "DP_TEST_EXAMPLE0000000000000000000Fake2z0WAs", "dp_prod_EXAMPLE0000000000000000000Fake2z0WAs", "dp_test_EXAMPLE0000000000000000000Fake2z0WA-"]},
+  "cases": [
+    {
+      "name": "consents_list",
+      "call": {"service": "consents", "method": "list", "args": {}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/consents", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"locale": "pl", "audience": "business", "data": [{"id": 11, "key": "terms", "version": "1.0.0", "required": true, "title": "Regulamin", "content_markdown": "Przykładowa treść regulaminu."}, {"id": 12, "key": "privacy", "version": "1.1.0", "required": true, "title": "Polityka prywatności", "content_markdown": "Przykładowa treść polityki prywatności."}, {"id": 15, "key": "marketing", "version": "1.0.0", "required": false, "title": "Zgoda marketingowa", "content_markdown": "Przykładowa treść zgody."}]}}}
+      ],
+      "expect": {"result": {"locale": "pl", "audience": "business", "data": [{"id": 11, "key": "terms", "version": "1.0.0", "required": true, "title": "Regulamin", "content_markdown": "Przykładowa treść regulaminu."}, {"id": 12, "key": "privacy", "version": "1.1.0", "required": true, "title": "Polityka prywatności", "content_markdown": "Przykładowa treść polityki prywatności."}, {"id": 15, "key": "marketing", "version": "1.0.0", "required": false, "title": "Zgoda marketingowa", "content_markdown": "Przykładowa treść zgody."}]}}
+    },
+    {
+      "name": "consents_list_channel_is_url_encoded",
+      "call": {"service": "consents", "method": "list", "args": {"channel": "acme market&x=1/ż"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/consents", "query": {"channel": "acme market&x=1/ż"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"locale": "pl", "audience": "creators", "data": []}}}
+      ],
+      "expect": {"result": {"locale": "pl", "audience": "creators", "data": []}}
+    },
+    {
+      "name": "consents_list_channel_required",
+      "call": {"service": "consents", "method": "list", "args": {}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/consents", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 422, "headers": {}, "body": {"message": "Kanały partnera mają różne zestawy oświadczeń - wskaż channel."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": null, "message": "Kanały partnera mają różne zestawy oświadczeń - wskaż channel.", "fields": {}}}
+    },
+    {
+      "name": "onboarding_create",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}},
+         "response": {"status": 201, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "started"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "started"}}
+    },
+    {
+      "name": "onboarding_create_existing_draft_is_200",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}
+    },
+    {
+      "name": "onboarding_create_field_errors_as_lists",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}},
+         "response": {"status": 422, "headers": {}, "body": {"message": "Ten adres email jest już zajęty. (and 1 more error)", "errors": {"email": ["Ten adres email jest już zajęty."], "phone": ["Numer telefonu musi składać się z 9 cyfr."]}}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": null, "message": "Ten adres email jest już zajęty. (and 1 more error)", "fields": {"email": ["Ten adres email jest już zajęty."], "phone": ["Numer telefonu musi składać się z 9 cyfr."]}}}
+    },
+    {
+      "name": "onboarding_create_error_without_fields",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001", "channel": "acme-market", "consents": [11, 12]}},
+         "response": {"status": 422, "headers": {}, "body": {"status": "error", "message": "Partner ma wiele kanałów - wskaż channel."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": null, "message": "Partner ma wiele kanałów - wskaż channel.", "fields": {}}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_empty",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_space",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop 1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_slash",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop/1001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_non_ascii",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "sklep-ż", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_trailing_newline",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "shop-1001\n", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_two_dots",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "..", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_rejects_reference_129_characters",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_create_accepts_reference_of_128_characters",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "A.b_c-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "partner_external_ref": "A.b_c-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", "channel": "acme-market", "consents": [11, 12]}},
+         "response": {"status": 201, "headers": {}, "body": {"id": 12345, "ref": "A.b_c-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"ref": "A.b_c-99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999"}}
+    },
+    {
+      "name": "onboarding_create_rejects_missing_reference",
+      "call": {"service": "onboarding", "method": "create", "args": {"data": {"first_name": "Test", "last_name": "Przykładowy", "email": "merchant-1001@example.com", "phone": "500000001", "channel": "acme-market", "consents": [11, 12]}}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true}, "invited": [{"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}]}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true, "expires_at": null}, "invited": [{"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}]}}
+    },
+    {
+      "name": "onboarding_get_sign_seller_agreement",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "completed", "next_action": {"type": "sign_connect_seller_agreement", "status": "financial_consent_required", "url": "https://panel.dpay.pl/connect/account-frame/EXAMPLE.frame.token", "embeddable": true, "expires_at": "2026-12-31T10:20:00+01:00"}, "invited": []}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "completed", "next_action": {"type": "sign_connect_seller_agreement", "status": "financial_consent_required", "url": "https://panel.dpay.pl/connect/account-frame/EXAMPLE.frame.token", "embeddable": true, "expires_at": "2026-12-31T10:20:00+01:00"}, "invited": []}}
+    },
+    {
+      "name": "onboarding_get_await_connect_activation",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "completed", "next_action": {"type": "await_connect_activation", "status": "connect_live_not_ready", "url": null, "embeddable": false, "expires_at": null}, "invited": []}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "completed", "next_action": {"type": "await_connect_activation", "status": "connect_live_not_ready", "url": null, "embeddable": false, "expires_at": null}, "invited": []}}
+    },
+    {
+      "name": "onboarding_get_unknown_values_and_keys",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "brand_new_status", "next_action": {"type": "brand_new_type", "status": "x", "url": null, "embeddable": false, "extra": {"a": [1]}}, "invited": [{"invitation_id": 1, "role": "new_role", "external_ref": null, "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLE", "status": "new_status", "expires_at": "2027-01-07T10:05:00+01:00", "extra": 1}], "extra": "x"}}}
+      ],
+      "expect": {"result": {"status": "brand_new_status", "next_action": {"type": "brand_new_type", "status": "x", "url": null, "embeddable": false, "expires_at": null}, "invited": [{"invitation_id": 1, "role": "new_role", "external_ref": null, "status": "new_status"}]}}
+    },
+    {
+      "name": "onboarding_get_not_found",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 404, "headers": {}, "body": {"message": "Not found."}}}
+      ],
+      "expect": {"error": {"class": "not_found_error", "status": 404, "code": null, "message": "Not found.", "fields": {}}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_empty",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": ""}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_slash",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "a/b"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_one_dot",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "."}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_two_dots",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": ".."}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_percent",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "a%2Fb"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_get_rejects_reference_trailing_newline",
+      "call": {"service": "onboarding", "method": "get", "args": {"ref": "shop-1001\n"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_list",
+      "call": {"service": "onboarding", "method": "list", "args": {"per_page": 2}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {"per_page": "2"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}, {"id": 12344, "ref": "shop-1000", "channel": "acme-market", "status": "awaiting_signature"}], "next_cursor": "eyJjbGllbnRzLmlkIjoxMjM0NCwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ"}}}
+      ],
+      "expect": {"result": {"data": [{"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}, {"id": 12344, "ref": "shop-1000", "channel": "acme-market", "status": "awaiting_signature"}], "next_cursor": "eyJjbGllbnRzLmlkIjoxMjM0NCwiX3BvaW50c1RvTmV4dEl0ZW1zIjp0cnVlfQ"}, "derived": {"has_more": true}}
+    },
+    {
+      "name": "onboarding_list_empty",
+      "call": {"service": "onboarding", "method": "list", "args": {}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [], "next_cursor": null}}}
+      ],
+      "expect": {"result": {"data": [], "next_cursor": null}, "derived": {"has_more": false}}
+    },
+    {
+      "name": "onboarding_iterate_follows_the_cursor",
+      "call": {"service": "onboarding", "method": "iterate", "args": {"per_page": 2}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {"per_page": "2"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}, {"id": 12344, "ref": "shop-1000", "channel": "acme-market", "status": "awaiting_signature"}], "next_cursor": "eyJpZCI6MX0+/="}}},
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding", "query": {"per_page": "2", "cursor": "eyJpZCI6MX0+/="}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 12001, "ref": "shop-0900", "channel": "acme-market", "status": "completed"}], "next_cursor": null}}}
+      ],
+      "expect": {"result": [{"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}, {"id": 12344, "ref": "shop-1000", "channel": "acme-market", "status": "awaiting_signature"}, {"id": 12001, "ref": "shop-0900", "channel": "acme-market", "status": "completed"}]}
+    },
+    {
+      "name": "onboarding_finalize",
+      "call": {"service": "onboarding", "method": "finalize", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/finalize", "query": {}, "headers": {}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true}, "missing": ["bank.account_missing", "documents.required"]}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "next_action": {"type": "continue_onboarding", "status": "in_progress", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true, "expires_at": null}, "missing": ["bank.account_missing", "documents.required"]}, "derived": {"is_complete": false}}
+    },
+    {
+      "name": "onboarding_finalize_complete",
+      "call": {"service": "onboarding", "method": "finalize", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/finalize", "query": {}, "headers": {}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "awaiting_signature", "next_action": {"type": "continue_onboarding", "status": "awaiting_signature", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true}, "missing": []}}}
+      ],
+      "expect": {"result": {"status": "awaiting_signature", "next_action": {"type": "continue_onboarding", "status": "awaiting_signature", "url": "https://panel.dpay.pl/onboarding-v3/continue/EXAMPLEresumeTokenEXAMPLEresumeTokenEXAMPLE000001", "embeddable": true, "expires_at": null}, "missing": []}, "derived": {"is_complete": true}}
+    },
+    {
+      "name": "onboarding_company_update",
+      "call": {"service": "onboarding", "method": "updateCompany", "args": {"ref": "shop-1001", "data": {"has_nip": true, "nip": "9990000014", "company_name": "Przykładowa Firma Testowa Sp. z o.o.", "registration_type": 1, "street": "Testowa", "street_number": "1", "apartment_number": null, "postal_code": "00-001", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "company_has_other_correspondence_address": false}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/company", "query": {}, "headers": {}, "body": {"has_nip": true, "nip": "9990000014", "company_name": "Przykładowa Firma Testowa Sp. z o.o.", "registration_type": 1, "street": "Testowa", "street_number": "1", "apartment_number": null, "postal_code": "00-001", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "company_has_other_correspondence_address": false}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}
+    },
+    {
+      "name": "onboarding_bank_account_update",
+      "call": {"service": "onboarding", "method": "updateBankAccount", "args": {"ref": "shop-1001", "data": {"account_number": "PL20999900000000000000000001", "url_address": "https://shop-1001.example.com", "turnover": 50000, "avg_transaction_value": 150, "monthly_transactions": 300, "relationship_purpose": true, "shop_industry_id": 7, "shop_industry_description": null, "main_activity_code": "62.10.B", "main_activity_description": "Sprzedaż przykładowa"}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/bank-account", "query": {}, "headers": {}, "body": {"account_number": "PL20999900000000000000000001", "url_address": "https://shop-1001.example.com", "turnover": 50000, "avg_transaction_value": 150, "monthly_transactions": 300, "relationship_purpose": true, "shop_industry_id": 7, "shop_industry_description": null, "main_activity_code": "62.10.B", "main_activity_description": "Sprzedaż przykładowa"}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}
+    },
+    {
+      "name": "onboarding_identity_update",
+      "call": {"service": "onboarding", "method": "updateIdentity", "args": {"ref": "shop-1001", "data": {"pesel": "90010100009", "document_type": 1, "document_issuing_country": "PL", "document_serial": "ABC800001", "document_issuer": "Urząd Testowy", "document_expiration_date": "2032-05-01", "street": "Testowa", "street_number": "2", "apartment_number": "3", "postal_code": "00-002", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "country_of_birth": "PL", "citizenships": ["PL"], "has_other_registered_address": false, "has_other_correspondence_address": false}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/identity", "query": {}, "headers": {}, "body": {"pesel": "90010100009", "document_type": 1, "document_issuing_country": "PL", "document_serial": "ABC800001", "document_issuer": "Urząd Testowy", "document_expiration_date": "2032-05-01", "street": "Testowa", "street_number": "2", "apartment_number": "3", "postal_code": "00-002", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "country_of_birth": "PL", "citizenships": ["PL"], "has_other_registered_address": false, "has_other_correspondence_address": false}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}
+    },
+    {
+      "name": "onboarding_company_sends_only_given_fields",
+      "call": {"service": "onboarding", "method": "updateCompany", "args": {"ref": "shop-1001", "data": {"has_nip": false}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/company", "query": {}, "headers": {}, "body": {"has_nip": false}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"ref": "shop-1001"}}
+    },
+    {
+      "name": "onboarding_company_strings_are_sent_as_given",
+      "call": {"service": "onboarding", "method": "updateCompany", "args": {"ref": "shop-1001", "data": {"has_nip": true, "nip": "9990000014", "company_name": "  Zażółć \"gęślą\" / jaźń  ", "apartment_number": ""}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/company", "query": {}, "headers": {}, "body": {"has_nip": true, "nip": "9990000014", "company_name": "  Zażółć \"gęślą\" / jaźń  ", "apartment_number": ""}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"ref": "shop-1001"}}
+    },
+    {
+      "name": "onboarding_company_conflict_with_code",
+      "call": {"service": "onboarding", "method": "updateCompany", "args": {"ref": "shop-1001", "data": {"has_nip": false}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/company", "query": {}, "headers": {}, "body": {"has_nip": false}},
+         "response": {"status": 409, "headers": {}, "body": {"message": "Umowa została już podpisana. Korektę danych należy uzgodnić z obsługą dpay.", "code": "agreement_data_frozen"}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "agreement_data_frozen", "message": "Umowa została już podpisana. Korektę danych należy uzgodnić z obsługą dpay.", "fields": {}}}
+    },
+    {
+      "name": "onboarding_company_conflict_without_code",
+      "call": {"service": "onboarding", "method": "updateCompany", "args": {"ref": "shop-1001", "data": {"has_nip": false}}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/company", "query": {}, "headers": {}, "body": {"has_nip": false}},
+         "response": {"status": 409, "headers": {}, "body": {"message": "Onboarding zakończony - dane nie podlegają edycji."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": null, "message": "Onboarding zakończony - dane nie podlegają edycji.", "fields": {}}}
+    },
+    {
+      "name": "onboarding_representation_update",
+      "call": {"service": "onboarding", "method": "updateRepresentation", "args": {"ref": "shop-1001", "is_representative": true}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/representation", "query": {}, "headers": {}, "body": {"is_representative": true}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "representation_mode": "co_representative", "requires_invitation_or_poa": true}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "representation_mode": "co_representative", "requires_invitation_or_poa": true}}
+    },
+    {
+      "name": "onboarding_representation_false_is_sent",
+      "call": {"service": "onboarding", "method": "updateRepresentation", "args": {"ref": "shop-1001", "is_representative": false}},
+      "exchanges": [
+        {"request": {"method": "PATCH", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/representation", "query": {}, "headers": {}, "body": {"is_representative": false}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "representation_mode": "proxy", "requires_invitation_or_poa": true}}}
+      ],
+      "expect": {"result": {"representation_mode": "proxy", "requires_invitation_or_poa": true}}
+    },
+    {
+      "name": "onboarding_upload_document",
+      "call": {"service": "onboarding", "method": "uploadDocument", "args": {"ref": "shop-1001", "document": {"document_type": "power_of_attorney", "subject": "Pełnomocnictwo testowe", "filename": "power-of-attorney.pdf", "content_base64": "JVBERi0xLjQKAP/+IGJpbmFyeQ=="}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/documents", "query": {}, "headers": {}, "body": {"document_type": "power_of_attorney", "subject": "Pełnomocnictwo testowe", "filename": "power-of-attorney.pdf", "content_base64": "JVBERi0xLjQKAP/+IGJpbmFyeQ=="}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "document_id": 8801}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "document_id": 8801}}
+    },
+    {
+      "name": "onboarding_upload_regulated_document",
+      "call": {"service": "onboarding", "method": "uploadDocument", "args": {"ref": "shop-1001", "document": {"document_id": 31, "filename": "licencja.pdf", "content_base64": "JVBERi0xLjQKAP/+IGJpbmFyeQ=="}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/documents", "query": {}, "headers": {}, "body": {"document_id": 31, "filename": "licencja.pdf", "content_base64": "JVBERi0xLjQKAP/+IGJpbmFyeQ=="}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "document_id": 8802}}}
+      ],
+      "expect": {"result": {"document_id": 8802}}
+    },
+    {
+      "name": "onboarding_add_beneficiary",
+      "call": {"service": "onboarding", "method": "addBeneficiary", "args": {"ref": "shop-1001", "data": {"first_name": "Druga", "last_name": "Przykładowa", "pep": false, "pesel": "85020200003", "street": "Testowa", "street_number": "2", "apartment_number": "3", "postal_code": "00-002", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "country_of_birth": "PL", "citizenships": ["PL"], "has_other_registered_address": false, "has_other_correspondence_address": false, "document_type": 1, "document_issuing_country": "PL", "document_serial": "XYZ400002", "document_expiration": "2031-09-15", "wealth_sources": ["business_activity"], "wealth_sources_other": null, "bo_basis": "ownership", "bo_ownership_percent": 40.5, "control_rights": null}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/beneficiaries", "query": {}, "headers": {}, "body": {"first_name": "Druga", "last_name": "Przykładowa", "pep": false, "pesel": "85020200003", "street": "Testowa", "street_number": "2", "apartment_number": "3", "postal_code": "00-002", "city": "Warszawa", "voivodeship": "mazowieckie", "country_code": "PL", "country_of_birth": "PL", "citizenships": ["PL"], "has_other_registered_address": false, "has_other_correspondence_address": false, "document_type": 1, "document_issuing_country": "PL", "document_serial": "XYZ400002", "document_expiration": "2031-09-15", "wealth_sources": ["business_activity"], "wealth_sources_other": null, "bo_basis": "ownership", "bo_ownership_percent": 40.5, "control_rights": null}},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "beneficiary_uuid": "3f0c1d52-7a4e-4b6b-9a57-0c5d1e2f3a4b"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress", "beneficiary_uuid": "3f0c1d52-7a4e-4b6b-9a57-0c5d1e2f3a4b"}}
+    },
+    {
+      "name": "onboarding_remove_beneficiary",
+      "call": {"service": "onboarding", "method": "removeBeneficiary", "args": {"ref": "shop-1001", "uuid": "3f0c1d52-7a4e-4b6b-9a57-0c5d1e2f3a4b"}},
+      "exchanges": [
+        {"request": {"method": "DELETE", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/beneficiaries/3f0c1d52-7a4e-4b6b-9a57-0c5d1e2f3a4b", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}}
+      ],
+      "expect": {"result": {"id": 12345, "ref": "shop-1001", "channel": "acme-market", "status": "in_progress"}}
+    },
+    {
+      "name": "onboarding_remove_beneficiary_rejects_unsafe_uuid",
+      "call": {"service": "onboarding", "method": "removeBeneficiary", "args": {"ref": "shop-1001", "uuid": "../company"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "onboarding_remove_beneficiary_rejects_empty_uuid",
+      "call": {"service": "onboarding", "method": "removeBeneficiary", "args": {"ref": "shop-1001", "uuid": ""}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "invitations_create",
+      "call": {"service": "invitations", "method": "create", "args": {"ref": "shop-1001", "data": {"role": "representative", "first_name": "Druga", "last_name": "Przykładowa", "email": "representative-1001@example.com", "phone": "500000002", "external_ref": "shop-1001-rep", "power_of_attorney_document_id": 8801}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/invitations", "query": {}, "headers": {}, "body": {"role": "representative", "first_name": "Druga", "last_name": "Przykładowa", "email": "representative-1001@example.com", "phone": "500000002", "external_ref": "shop-1001-rep", "power_of_attorney_document_id": 8801}},
+         "response": {"status": 201, "headers": {}, "body": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}}}
+      ],
+      "expect": {"result": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}}
+    },
+    {
+      "name": "invitations_list",
+      "call": {"service": "invitations", "method": "list", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/invitations", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"invitations": [{"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}, {"invitation_id": 502, "role": "beneficial_owner", "external_ref": null, "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0002", "status": "completed", "expires_at": "2027-01-07T10:05:00+01:00"}]}}}
+      ],
+      "expect": {"result": {"invitations": [{"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-07T10:05:00+01:00"}, {"invitation_id": 502, "role": "beneficial_owner", "external_ref": null, "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0002", "status": "completed", "expires_at": "2027-01-07T10:05:00+01:00"}]}}
+    },
+    {
+      "name": "invitations_resend",
+      "call": {"service": "invitations", "method": "resend", "args": {"ref": "shop-1001", "id": 501}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/invitations/501/resend", "query": {}, "headers": {}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-08T09:00:00+01:00"}}}
+      ],
+      "expect": {"result": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "pending", "expires_at": "2027-01-08T09:00:00+01:00"}}
+    },
+    {
+      "name": "invitations_resend_cooldown_has_no_retry_after",
+      "call": {"service": "invitations", "method": "resend", "args": {"ref": "shop-1001", "id": 501}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/invitations/501/resend", "query": {}, "headers": {}, "body": {}},
+         "response": {"status": 429, "headers": {}, "body": {"message": "Odczekaj chwilę przed ponowną wysyłką."}}}
+      ],
+      "expect": {"error": {"class": "rate_limit_error", "status": 429, "message": "Odczekaj chwilę przed ponowną wysyłką.", "retry_after": null}}
+    },
+    {
+      "name": "invitations_cancel",
+      "call": {"service": "invitations", "method": "cancel", "args": {"ref": "shop-1001", "id": 501}},
+      "exchanges": [
+        {"request": {"method": "DELETE", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/invitations/501", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "cancelled", "expires_at": "2027-01-07T10:05:00+01:00"}}}
+      ],
+      "expect": {"result": {"invitation_id": 501, "role": "representative", "external_ref": "shop-1001-rep", "hosted_url": "https://panel.dpay.pl/invitation/EXAMPLEinvitationTokenEXAMPLEinvitationToken0001", "status": "cancelled", "expires_at": "2027-01-07T10:05:00+01:00"}}
+    },
+    {
+      "name": "invitations_cancel_rejects_id_0",
+      "call": {"service": "invitations", "method": "cancel", "args": {"ref": "shop-1001", "id": 0}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "activation_banks",
+      "call": {"service": "activation", "method": "banks", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/banks", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"bank_id": "example-bank-1", "bank_name": "Bank Przykładowy 1", "logo": "https://static.example.com/bank-1.svg", "country": "PL", "supports_sender_account": true, "supports_sole_trader_on_retail": true, "supports_retail": true, "supports_company": false, "company_tax_id_param": null}, {"bank_id": "example-bank-2", "bank_name": "Bank Przykładowy 2", "logo": null, "country": "PL", "supports_sender_account": true, "supports_sole_trader_on_retail": false, "supports_retail": true, "supports_company": true, "company_tax_id_param": null}]}}}
+      ],
+      "expect": {"result": {"data": [{"bank_id": "example-bank-1", "bank_name": "Bank Przykładowy 1", "logo": "https://static.example.com/bank-1.svg", "country": "PL", "supports_sender_account": true, "supports_sole_trader_on_retail": true, "supports_retail": true, "supports_company": false}, {"bank_id": "example-bank-2", "bank_name": "Bank Przykładowy 2", "logo": null, "country": "PL", "supports_sender_account": true, "supports_sole_trader_on_retail": false, "supports_retail": true, "supports_company": true}]}}
+    },
+    {
+      "name": "activation_banks_purpose",
+      "call": {"service": "activation", "method": "banks", "args": {"ref": "shop-1001", "purpose": "account_ownership"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/banks", "query": {"purpose": "account_ownership"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": []}}}
+      ],
+      "expect": {"result": {"data": []}}
+    },
+    {
+      "name": "activation_banks_unavailable",
+      "call": {"service": "activation", "method": "banks", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/banks", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 503, "headers": {}, "body": {"message": "Usługa jest chwilowo niedostępna. Spróbuj ponownie za chwilę."}}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 503, "code": null, "message": "Usługa jest chwilowo niedostępna. Spróbuj ponownie za chwilę."}}
+    },
+    {
+      "name": "error_503_carries_code",
+      "call": {"service": "activation", "method": "banks", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/banks", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 503, "headers": {}, "body": {"message": "Unavailable", "code": "EXAMPLE_UNAVAILABLE"}}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 503, "code": "EXAMPLE_UNAVAILABLE", "message": "Unavailable"}}
+    },
+    {
+      "name": "activation_start",
+      "call": {"service": "activation", "method": "start", "args": {"ref": "shop-1001", "data": {"bank_id": "example-bank-1", "account_variant": "company"}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation", "query": {}, "headers": {}, "body": {"bank_id": "example-bank-1", "account_variant": "company"}},
+         "response": {"status": 201, "headers": {}, "body": {"data": {"redirect_url": "https://bank.example.com/authorize/EXAMPLE", "status": "initiated", "amount": 10, "currency": "PLN", "promo_code": null}}}}
+      ],
+      "expect": {"result": {"data": {"redirect_url": "https://bank.example.com/authorize/EXAMPLE", "status": "initiated", "amount": 10, "currency": "PLN", "promo_code": null}}, "derived": {"is_simulated": false}}
+    },
+    {
+      "name": "activation_start_sandbox",
+      "call": {"service": "activation", "method": "start", "args": {"ref": "shop-1001", "data": {"bank_id": "test", "promo_code": "EXAMPLE25"}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation", "query": {}, "headers": {}, "body": {"bank_id": "test", "promo_code": "EXAMPLE25"}},
+         "response": {"status": 201, "headers": {}, "body": {"data": {"redirect_url": null, "status": "simulated", "amount": 12.5, "currency": "PLN", "promo_code": null, "simulated": true}}}}
+      ],
+      "expect": {"result": {"data": {"redirect_url": null, "status": "simulated", "amount": 12.5, "currency": "PLN", "promo_code": null, "simulated": true}}, "derived": {"is_simulated": true}}
+    },
+    {
+      "name": "activation_status_with_promo",
+      "call": {"service": "activation", "method": "status", "args": {"ref": "shop-1001", "promo": "EXAMPLE25"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation", "query": {"promo": "EXAMPLE25"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": {"status": "initiated", "paid": false, "amount": 7.5, "base_amount": 10, "promo_code": "EXAMPLE25", "promo_applied": true, "currency": "PLN", "sender_account_match": null, "owner_result": null, "owner_confirmed": false, "activated": false, "bank_id": "example-bank-1", "suggested_variant": "company"}}}}
+      ],
+      "expect": {"result": {"data": {"status": "initiated", "paid": false, "amount": 7.5, "base_amount": 10, "promo_code": "EXAMPLE25", "promo_applied": true, "currency": "PLN", "sender_account_match": null, "owner_result": null, "owner_confirmed": false, "activated": false, "bank_id": "example-bank-1", "suggested_variant": "company"}}}
+    },
+    {
+      "name": "activation_status_not_started",
+      "call": {"service": "activation", "method": "status", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": {"status": null, "paid": false, "amount": 10, "base_amount": 10, "promo_code": null, "promo_applied": false, "currency": "PLN", "sender_account_match": null, "owner_result": null, "owner_confirmed": false, "activated": false, "bank_id": null, "suggested_variant": "company"}}}}
+      ],
+      "expect": {"result": {"data": {"status": null, "paid": false, "amount": 10, "base_amount": 10, "promo_code": null, "promo_applied": false, "currency": "PLN", "sender_account_match": null, "owner_result": null, "owner_confirmed": false, "activated": false, "bank_id": null, "suggested_variant": "company"}}}
+    },
+    {
+      "name": "activation_status_done",
+      "call": {"service": "activation", "method": "status", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": {"status": "done", "paid": true, "amount": 10, "base_amount": 10, "promo_code": null, "promo_applied": false, "currency": "PLN", "sender_account_match": true, "owner_result": "match", "owner_confirmed": true, "activated": true, "bank_id": "example-bank-1", "suggested_variant": "company"}}}}
+      ],
+      "expect": {"result": {"data": {"status": "done", "paid": true, "amount": 10, "base_amount": 10, "promo_code": null, "promo_applied": false, "currency": "PLN", "sender_account_match": true, "owner_result": "match", "owner_confirmed": true, "activated": true, "bank_id": "example-bank-1", "suggested_variant": "company"}}}
+    },
+    {
+      "name": "activation_verify_owner_without_data",
+      "call": {"service": "activation", "method": "verifyOwner", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/verify-owner", "query": {}, "headers": {}, "body": {}},
+         "response": {"status": 201, "headers": {}, "body": {"data": {"redirect_url": "https://bank.example.com/login/EXAMPLE"}}}}
+      ],
+      "expect": {"result": {"data": {"redirect_url": "https://bank.example.com/login/EXAMPLE"}}}
+    },
+    {
+      "name": "activation_verify_owner",
+      "call": {"service": "activation", "method": "verifyOwner", "args": {"ref": "shop-1001", "data": {"bank_id": "example-bank-1", "account_variant": "company"}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/onboarding/shop-1001/activation/verify-owner", "query": {}, "headers": {}, "body": {"bank_id": "example-bank-1", "account_variant": "company"}},
+         "response": {"status": 201, "headers": {}, "body": {"data": {"redirect_url": "https://bank.example.com/login/EXAMPLE"}}}}
+      ],
+      "expect": {"result": {"data": {"redirect_url": "https://bank.example.com/login/EXAMPLE"}}}
+    },
+    {
+      "name": "merchants_list_with_null_reference",
+      "call": {"service": "merchants", "method": "list", "args": {"per_page": 50}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants", "query": {"per_page": "50"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"ref": "shop-1001", "channel": "acme-market", "status": "completed"}, {"ref": null, "channel": "acme-market", "status": "in_progress"}], "next_cursor": null}}}
+      ],
+      "expect": {"result": {"data": [{"ref": "shop-1001", "channel": "acme-market", "status": "completed"}, {"ref": null, "channel": "acme-market", "status": "in_progress"}], "next_cursor": null}, "derived": {"has_more": false}}
+    },
+    {
+      "name": "merchants_iterate_continues_after_an_empty_page",
+      "call": {"service": "merchants", "method": "iterate", "args": {}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"ref": "shop-1001", "channel": "acme-market", "status": "completed"}, {"ref": null, "channel": "acme-market", "status": "in_progress"}], "next_cursor": "eyJpZCI6MX0+/="}}},
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants", "query": {"cursor": "eyJpZCI6MX0+/="}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [], "next_cursor": "c2"}}},
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants", "query": {"cursor": "c2"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"ref": "shop-1", "channel": "acme-market", "status": "blocked"}], "next_cursor": null}}}
+      ],
+      "expect": {"result": [{"ref": "shop-1001", "channel": "acme-market", "status": "completed"}, {"ref": null, "channel": "acme-market", "status": "in_progress"}, {"ref": "shop-1", "channel": "acme-market", "status": "blocked"}]}
+    },
+    {
+      "name": "merchants_get",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}}}}
+      ],
+      "expect": {"result": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}, "balance_status": null, "connect_balance": null}}
+    },
+    {
+      "name": "merchants_get_connect_balance",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": {"transfer": -10.01, "paysafecard": 0, "total": -10.01, "currency": "PLN"}, "connect_balance": {"status": "ledger_read_only", "currency": "PLN", "live": {"currency": "PLN", "pending_minor": 14900, "available_minor": 9000, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": false}, "sandbox": {"currency": "PLN", "pending_minor": 0, "available_minor": 0, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": true}}}}}
+      ],
+      "expect": {"result": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": {"transfer": -10.01, "paysafecard": 0, "total": -10.01, "currency": "PLN"}, "connect_balance": {"status": "ledger_read_only", "currency": "PLN", "live": {"currency": "PLN", "pending_minor": 14900, "available_minor": 9000, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": false}, "sandbox": {"currency": "PLN", "pending_minor": 0, "available_minor": 0, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": true}}}}
+    },
+    {
+      "name": "merchants_get_linked_seller_without_balance",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": null, "balance_status": "connect_accounting_not_ready", "connect_balance": {"status": "ledger_read_only", "currency": "PLN", "live": {"currency": "PLN", "pending_minor": 14900, "available_minor": 9000, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": false}, "sandbox": {"currency": "PLN", "pending_minor": 0, "available_minor": 0, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": true}}}}}
+      ],
+      "expect": {"result": {"ref": "shop-1001", "channel": "acme-market", "status": "completed", "balance": null, "balance_status": "connect_accounting_not_ready", "connect_balance": {"status": "ledger_read_only", "currency": "PLN", "live": {"currency": "PLN", "pending_minor": 14900, "available_minor": 9000, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": false}, "sandbox": {"currency": "PLN", "pending_minor": 0, "available_minor": 0, "delayed_minor": 0, "reserved_minor": 0, "refund_reserved_minor": 0, "payout_reserved_minor": 0, "is_simulated": true}}}}
+    },
+    {
+      "name": "merchants_get_not_authorized",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 403, "headers": {}, "body": {"message": "Merchant nie autoryzowal tej operacji (account:read)."}}}
+      ],
+      "expect": {"error": {"class": "access_denied_error", "status": 403, "code": null, "message": "Merchant nie autoryzowal tej operacji (account:read)."}}
+    },
+    {
+      "name": "merchants_get_ambiguous_reference",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 409, "headers": {}, "body": {"message": "Identyfikator sprzedawcy nie wskazuje jednoznacznej relacji."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": null, "message": "Identyfikator sprzedawcy nie wskazuje jednoznacznej relacji."}}
+    },
+    {
+      "name": "error_401",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 401, "headers": {}, "body": {"message": "Niepoprawny klucz API."}}}
+      ],
+      "expect": {"error": {"class": "authentication_error", "status": 401, "code": null, "message": "Niepoprawny klucz API."}}
+    },
+    {
+      "name": "error_429_with_retry_after",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 429, "headers": {"Retry-After": "42", "X-RateLimit-Limit": "120", "X-RateLimit-Remaining": "0"}, "body": {"status": "error", "message": "Too Many Attempts."}}}
+      ],
+      "expect": {"error": {"class": "rate_limit_error", "status": 429, "message": "Too Many Attempts.", "retry_after": 42}}
+    },
+    {
+      "name": "error_500",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 500, "headers": {}, "body": {"message": "Server Error"}}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 500, "code": null, "message": "Server Error"}}
+    },
+    {
+      "name": "error_502_with_html_body",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 502, "headers": {}, "raw_body": "<html>Bad gateway</html>"}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 502, "code": null}}
+    },
+    {
+      "name": "error_200_with_invalid_json",
+      "call": {"service": "merchants", "method": "get", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "raw_body": "<html>ok</html>"}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 200, "code": null}}
+    },
+    {
+      "name": "merchants_transactions",
+      "call": {"service": "merchants", "method": "transactions", "args": {"ref": "shop-1001", "per_page": 3, "cursor": "eyJpZCI6MX0+/="}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/transactions", "query": {"per_page": "3", "cursor": "eyJpZCI6MX0+/="}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.00", "status": 0, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}, {"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "value": "50.00", "status": 1, "payment_method": "blik", "refunded_amount": 2000, "created_at": "2026-12-20 10:00:00", "paid_at": "2026-12-20 10:01:12"}], "next_cursor": "eyJpZCI6OTk5LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"}}}
+      ],
+      "expect": {"result": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.00", "status": 0, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}, {"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "value": "50.00", "status": 1, "payment_method": "blik", "refunded_amount": 2000, "created_at": "2026-12-20 10:00:00", "paid_at": "2026-12-20 10:01:12"}], "next_cursor": "eyJpZCI6OTk5LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"}, "derived": {"has_more": true}}
+    },
+    {
+      "name": "merchants_transactions_value_sent_as_number",
+      "call": {"service": "merchants", "method": "transactions", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/transactions", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": -20, "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": 43.5, "status": 99, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}], "next_cursor": null}}}
+      ],
+      "expect": {"result": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.50", "status": 99, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}], "next_cursor": null}, "derived": {"has_more": false}}
+    },
+    {
+      "name": "merchants_iterate_transactions",
+      "call": {"service": "merchants", "method": "iterateTransactions", "args": {"ref": "shop-1001", "per_page": 3}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/transactions", "query": {"per_page": "3"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.00", "status": 0, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}, {"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "value": "50.00", "status": 1, "payment_method": "blik", "refunded_amount": 2000, "created_at": "2026-12-20 10:00:00", "paid_at": "2026-12-20 10:01:12"}], "next_cursor": "eyJpZCI6OTk5LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"}}},
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/transactions", "query": {"per_page": "3", "cursor": "eyJpZCI6OTk5LCJfcG9pbnRzVG9OZXh0SXRlbXMiOnRydWV9"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.50", "status": 99, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}], "next_cursor": null}}}
+      ],
+      "expect": {"result": [{"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.00", "status": 0, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}, {"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "value": "50.00", "status": 1, "payment_method": "blik", "refunded_amount": 2000, "created_at": "2026-12-20 10:00:00", "paid_at": "2026-12-20 10:01:12"}, {"payment_id": "ZWROT-8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B-A1B2C3D4", "value": "-20.00", "status": 1, "payment_method": "blik", "refunded_amount": 0, "created_at": "2026-12-20 12:00:00", "paid_at": "2026-12-20 12:00:00"}, {"payment_id": "1C7D90AA-52B3-4E0F-8D11-6A7B8C9D0E1F", "value": "43.50", "status": 99, "payment_method": "0", "refunded_amount": 0, "created_at": "2026-12-20 11:00:00", "paid_at": null}]}
+    },
+    {
+      "name": "merchants_settlements",
+      "call": {"service": "merchants", "method": "settlements", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 7002, "state": 0, "net": "120.00", "fee": "4.00", "gross": "124.00", "currency": "PLN", "created_at": "2026-12-22 06:00:00", "exported_at": null}, {"id": 7001, "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00"}], "next_cursor": null}}}
+      ],
+      "expect": {"result": {"data": [{"id": 7002, "state": 0, "net": "120.00", "fee": "4.00", "gross": "124.00", "currency": "PLN", "created_at": "2026-12-22 06:00:00", "exported_at": null}, {"id": 7001, "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00"}], "next_cursor": null}, "derived": {"has_more": false}}
+    },
+    {
+      "name": "merchants_iterate_settlements",
+      "call": {"service": "merchants", "method": "iterateSettlements", "args": {"ref": "shop-1001", "per_page": 1}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements", "query": {"per_page": "1"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 7002, "state": 0, "net": "120.00", "fee": "4.00", "gross": "124.00", "currency": "PLN", "created_at": "2026-12-22 06:00:00", "exported_at": null}], "next_cursor": "c2"}}},
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements", "query": {"per_page": "1", "cursor": "c2"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"data": [{"id": 7001, "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00"}], "next_cursor": null}}}
+      ],
+      "expect": {"result": [{"id": 7002, "state": 0, "net": "120.00", "fee": "4.00", "gross": "124.00", "currency": "PLN", "created_at": "2026-12-22 06:00:00", "exported_at": null}, {"id": 7001, "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00"}]}
+    },
+    {
+      "name": "merchants_settlements_of_linked_seller",
+      "call": {"service": "merchants", "method": "settlements", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 409, "headers": {}, "body": {"code": "CONNECT_ACCOUNTING_NOT_READY", "message": "Rozliczenia i ramka konta ograniczone do tej relacji Connect nie są jeszcze dostępne."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "CONNECT_ACCOUNTING_NOT_READY", "message": "Rozliczenia i ramka konta ograniczone do tej relacji Connect nie są jeszcze dostępne."}}
+    },
+    {
+      "name": "merchants_settlement",
+      "call": {"service": "merchants", "method": "settlement", "args": {"ref": "shop-1001", "id": 7001}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements/7001", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"settlement": {"id": 7001, "type": "standard", "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00", "declined": 0}, "summary": {"net": "90.00", "fee": "3.00", "gross": "93.00", "count": 2}, "transactions": [{"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "date": "2026-12-20 10:01:12", "net": "48.50", "fee": "1.50", "gross": "50.00", "service_id": 301, "service_name": "Sklep testowy", "custom": "order-1001", "ipksef": null}, {"payment_id": "4B6E21F0-9C8D-4F7A-B1E2-3D4C5B6A7F80", "date": "2026-12-20 10:30:00", "net": "41.50", "fee": "1.50", "gross": "43.00", "service_id": null, "service_name": null, "custom": null, "ipksef": null}], "meta": {"page": 1, "per_page": 100, "total": 2, "total_pages": 1}}}}
+      ],
+      "expect": {"result": {"settlement": {"id": 7001, "type": "standard", "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00", "declined": false}, "summary": {"net": "90.00", "fee": "3.00", "gross": "93.00", "count": 2}, "transactions": [{"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "date": "2026-12-20 10:01:12", "net": "48.50", "fee": "1.50", "gross": "50.00", "service_id": 301, "service_name": "Sklep testowy", "custom": "order-1001", "ipksef": null}, {"payment_id": "4B6E21F0-9C8D-4F7A-B1E2-3D4C5B6A7F80", "date": "2026-12-20 10:30:00", "net": "41.50", "fee": "1.50", "gross": "43.00", "service_id": null, "service_name": null, "custom": null, "ipksef": null}], "meta": {"page": 1, "per_page": 100, "total": 2, "total_pages": 1}}, "derived": {"has_more": false}}
+    },
+    {
+      "name": "merchants_settlement_page",
+      "call": {"service": "merchants", "method": "settlement", "args": {"ref": "shop-1001", "id": 7001, "page": 1, "per_page": 1}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/settlements/7001", "query": {"page": "1", "per_page": "1"}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"settlement": {"id": 7001, "type": "standard", "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00", "declined": 1}, "summary": {"net": "90.00", "fee": "3.00", "gross": "93.00", "count": 2}, "transactions": [{"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "date": "2026-12-20 10:01:12", "net": "48.50", "fee": "1.50", "gross": "50.00", "service_id": 301, "service_name": "Sklep testowy", "custom": "order-1001", "ipksef": null}], "meta": {"page": 1, "per_page": 1, "total": 2, "total_pages": 2}}}}
+      ],
+      "expect": {"result": {"settlement": {"id": 7001, "type": "standard", "state": 1, "net": "90.00", "fee": "3.00", "gross": "93.00", "currency": "PLN", "created_at": "2026-12-21 06:00:00", "exported_at": "2026-12-21 09:00:00", "declined": true}, "summary": {"net": "90.00", "fee": "3.00", "gross": "93.00", "count": 2}, "transactions": [{"payment_id": "8F2A11C4-3D5E-4A9B-9C7F-1B2D3E4F5A6B", "date": "2026-12-20 10:01:12", "net": "48.50", "fee": "1.50", "gross": "50.00", "service_id": 301, "service_name": "Sklep testowy", "custom": "order-1001", "ipksef": null}], "meta": {"page": 1, "per_page": 1, "total": 2, "total_pages": 2}}, "derived": {"has_more": true}}
+    },
+    {
+      "name": "merchants_account_frame",
+      "call": {"service": "merchants", "method": "accountFrame", "args": {"ref": "shop-1001"}},
+      "exchanges": [
+        {"request": {"method": "GET", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/account-frame", "query": {}, "headers": {}, "body": null},
+         "response": {"status": 200, "headers": {}, "body": {"embed_url": "https://panel.dpay.pl/connect/account-frame/EXAMPLE.frame.token", "expires_at": "2026-12-31T10:20:00+01:00"}}}
+      ],
+      "expect": {"result": {"embed_url": "https://panel.dpay.pl/connect/account-frame/EXAMPLE.frame.token", "expires_at": "2026-12-31T10:20:00+01:00"}}
+    },
+    {
+      "name": "payments_register",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555", "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555"}, "derived": {"redirect_url": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "is_paid": false, "is_inline_processing": false, "is_idempotent_replay": false}}
+    },
+    {
+      "name": "payments_register_replay",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 200, "headers": {"Idempotent-Replay": "true"}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}, "derived": {"redirect_url": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "is_idempotent_replay": true}}
+    },
+    {
+      "name": "payments_register_with_fee_and_allocation",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "description": "Zamówienie \"1001\"", "reference": "ORDER-1001", "url_ipn": "https://platform.example/ipn", "connect": {"fee_amount_minor": 1490, "fee_allocation": [{"item_ref": "line-1", "paid_amount_minor": 10000, "fee_gross_minor": 1000}, {"item_ref": "line-2", "paid_amount_minor": 4900, "fee_gross_minor": 490}]}}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "description": "Zamówienie \"1001\"", "reference": "ORDER-1001", "url_ipn": "https://platform.example/ipn", "connect": {"fee_amount_minor": 1490, "fee_allocation": [{"item_ref": "line-1", "paid_amount_minor": 10000, "fee_gross_minor": 1000}, {"item_ref": "line-2", "paid_amount_minor": 4900, "fee_gross_minor": 490}]}}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_fee_0_is_sent",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "connect": {"fee_amount_minor": 0}}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "connect": {"fee_amount_minor": 0}}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_allocation_without_fee_amount",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "connect": {"fee_allocation": [{"item_ref": "line-1", "paid_amount_minor": 14900, "fee_gross_minor": 0}]}}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "connect": {"fee_allocation": [{"item_ref": "line-1", "paid_amount_minor": 14900, "fee_gross_minor": 0}]}}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_with_webhook",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "webhook": {"url": "https://platform.example/hooks/dpay?order=1001", "events": ["payment.succeeded", "payment.failed"]}}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "webhook": {"url": "https://platform.example/hooks/dpay?order=1001", "events": ["payment.succeeded", "payment.failed"]}}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_blik_code",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "Internal processing", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555", "msg": "Internal processing"}, "derived": {"redirect_url": null, "is_inline_processing": true, "is_paid": false, "is_idempotent_replay": false}}
+    },
+    {
+      "name": "payments_register_key_is_trimmed",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "  order 1001/a\n"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order 1001/a"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_key_of_190_characters",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 200, "headers": {}, "body": {"error": false, "msg": "https://gateway.example/opaque-payment-link/11111111-2222-4333-8444-555555555555", "status": true, "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"result": {"transactionId": "11111111-2222-4333-8444-555555555555"}}
+    },
+    {
+      "name": "payments_register_declined",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}},
+         "response": {"status": 200, "headers": {}, "body": {"error": true, "msg": "Transaction canceled", "status": false, "transactionId": "11111111-2222-4333-8444-555555555555", "additionalInfo": {"error": "EXAMPLE_CODE", "error_description": null}}}}
+      ],
+      "expect": {"error": {"class": "payment_rejected_error", "status": 200, "code": "EXAMPLE_CODE", "message": "Transaction canceled", "transaction_id": "11111111-2222-4333-8444-555555555555", "is_idempotent_replay": false}}
+    },
+    {
+      "name": "payments_register_declined_replay",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0"}},
+         "response": {"status": 200, "headers": {"idempotent-replay": "true"}, "body": {"error": true, "msg": "Transaction canceled", "status": false, "transactionId": "11111111-2222-4333-8444-555555555555", "additionalInfo": {"error": "EXAMPLE_CODE", "error_description": null}}}}
+      ],
+      "expect": {"error": {"class": "payment_rejected_error", "status": 200, "code": "EXAMPLE_CODE", "message": "Transaction canceled", "transaction_id": "11111111-2222-4333-8444-555555555555", "is_idempotent_replay": true}}
+    },
+    {
+      "name": "payments_register_error_idempotency_conflict",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 409, "headers": {}, "body": {"error": true, "code": "IDEMPOTENCY_CONFLICT", "message": "Klucz został użyty dla innego żądania."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "IDEMPOTENCY_CONFLICT", "message": "Klucz został użyty dla innego żądania.", "transaction_id": null, "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_payment_in_progress_known",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 409, "headers": {}, "body": {"error": true, "code": "PAYMENT_IN_PROGRESS", "message": "Operacja już istnieje; ponowne obciążenie jest zablokowane.", "transactionId": null}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "PAYMENT_IN_PROGRESS", "message": "Operacja już istnieje; ponowne obciążenie jest zablokowane.", "transaction_id": null, "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_payment_in_progress_insert_race",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 409, "headers": {}, "body": {"error": true, "code": "PAYMENT_IN_PROGRESS", "message": "Operacja z tym kluczem jest w toku."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "PAYMENT_IN_PROGRESS", "message": "Operacja z tym kluczem jest w toku.", "transaction_id": null, "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_payment_pending_reconciliation",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 409, "headers": {}, "body": {"error": true, "code": "PAYMENT_PENDING_RECONCILIATION", "message": "Operacja już istnieje; ponowne obciążenie jest zablokowane.", "transactionId": "11111111-2222-4333-8444-555555555555"}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "PAYMENT_PENDING_RECONCILIATION", "message": "Operacja już istnieje; ponowne obciążenie jest zablokowane.", "transaction_id": "11111111-2222-4333-8444-555555555555", "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_seller_consent_required",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 422, "headers": {}, "body": {"error": true, "code": "SELLER_FINANCIAL_CONSENT_REQUIRED", "message": "Sprzedawca nie zaakceptował warunków prowizji."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "SELLER_FINANCIAL_CONSENT_REQUIRED", "message": "Sprzedawca nie zaakceptował warunków prowizji.", "transaction_id": null, "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_fee_cap_exceeded",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 422, "headers": {}, "body": {"error": true, "code": "FEE_CAP_EXCEEDED", "message": "The total gross seller fee exceeds the accepted cap."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "FEE_CAP_EXCEEDED", "message": "The total gross seller fee exceeds the accepted cap.", "transaction_id": null, "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_fields_as_strings",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "webhook": {"url": "https://platform.example/hooks/dpay"}}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "webhook": {"url": "https://platform.example/hooks/dpay"}}},
+         "response": {"status": 400, "headers": {}, "body": {"status": "failed", "message": "Generate the webhook secret in the dpay partner portal first", "errors": {"webhook": "WEBHOOK_SECRET_MISSING"}}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 400, "code": null, "message": "Generate the webhook secret in the dpay partner portal first", "fields": {"webhook": ["WEBHOOK_SECRET_MISSING"]}}}
+    },
+    {
+      "name": "payments_register_error_fields_as_lists",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 422, "headers": {}, "body": {"message": "Brak obowiązującej zaakceptowanej oferty.", "errors": {"connect": ["Brak obowiązującej zaakceptowanej oferty."]}}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": null, "message": "Brak obowiązującej zaakceptowanej oferty.", "fields": {"connect": ["Brak obowiązującej zaakceptowanej oferty."]}}}
+    },
+    {
+      "name": "payments_register_error_with_empty_errors_list",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 400, "headers": {}, "body": {"status": "failed", "message": "Service not available", "errors": []}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 400, "code": null, "message": "Service not available", "fields": {}}}
+    },
+    {
+      "name": "payments_register_error_nested_code",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 422, "headers": {}, "body": {"error": {"code": "buyer_support_unavailable", "message": "Wsparcie nie jest dostępne dla tej płatności."}}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "buyer_support_unavailable", "message": "Wsparcie nie jest dostępne dla tej płatności."}}
+    },
+    {
+      "name": "payments_register_error_ambiguous_seller",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}},
+         "response": {"status": 409, "headers": {}, "body": {"message": "Identyfikator sprzedawcy nie wskazuje jednoznacznej relacji."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": null, "message": "Identyfikator sprzedawcy nie wskazuje jednoznacznej relacji."}}
+    },
+    {
+      "name": "payments_register_method_flag_is_left_to_the_api",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "creditcard": true}, "idempotency_key": "order-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "api-payments.dpay.pl", "path": "/api/v1_0/payments/register", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "order-1001"}, "body": {"value": "149.00", "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "creditcard": 1}},
+         "response": {"status": 422, "headers": {}, "body": {"error": true, "code": "CONNECT_PILOT_METHOD_NOT_ALLOWED", "message": "Pilot Connect obsługuje wyłącznie BLIK i przelewy online. Wybór kanału wymaga pola channel."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "CONNECT_PILOT_METHOD_NOT_ALLOWED", "message": "Pilot Connect obsługuje wyłącznie BLIK i przelewy online. Wybór kanału wymaga pola channel."}}
+    },
+    {
+      "name": "payments_register_rejects_empty_reference",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_reference_with_newline",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001\r\nX: y", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_blank_key",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": " \t "}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_key_over_190_characters",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_key_with_control_character",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order\n1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_non_ascii_key",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "zamówienie-1"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_other_currency",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "currency": "EUR"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_other_transaction_type",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "card_auth", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_payout_instruction",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "payout": {"positions": [{"iban": "PL61109010140000071219812874", "title": "Example", "amount_minor": 100}]}}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_preauthorization",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "authorize_only": true}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_recurring_registration",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "blik_code": "123456", "user_ip": "203.0.113.10", "user_agent": "ExampleBrowser/1.0", "recurring_registration": {"label": "Abonament", "model": "O", "terms_url": "https://platform.example/terms"}}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_recurring_charge",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "recurring_alias": "SUB-1"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_card_recurring_registration",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "register_card_recurring": {"label": "Abonament"}}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_card_recurring_charge",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "card_recurring_alias": "CARD-1"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_card_recurring_operation",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "card_recurring_operation": "charge"}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payments_register_rejects_empty_fee",
+      "call": {"service": "payments", "method": "register", "args": {"ref": "seller-0001", "request": {"value_minor": 14900, "transactionType": "transfers", "url_success": "https://platform.example/ok", "url_fail": "https://platform.example/fail", "connect": {}}, "idempotency_key": "order-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 200, "headers": {"X-RateLimit-Limit": "120", "X-RateLimit-Remaining": "119"}, "body": {"status": "success", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
+      "name": "refunds_create_full_with_reason",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "reason": "Reklamacja"}, "idempotency_key": "A.b_c:d-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "A.b_c:d-1"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "reason": "Reklamacja"}},
+         "response": {"status": 200, "headers": {"X-RateLimit-Limit": "120", "X-RateLimit-Remaining": "119"}, "body": {"status": "success", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
+      "name": "refunds_create_with_items",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000, "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000}]}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00", "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000}]}},
+         "response": {"status": 200, "headers": {"X-RateLimit-Limit": "120", "X-RateLimit-Remaining": "119"}, "body": {"status": "success", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "succeeded", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
+      "name": "refunds_create_pending_funding_is_202",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 202, "headers": {}, "body": {"status": "pending", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 100}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 100}}}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "refunds_create_pending_reconciliation_is_202",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 202, "headers": {}, "body": {"status": "pending", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_reconciliation", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_reconciliation", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "refunds_create_failed_409_is_a_result",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 409, "headers": {}, "body": {"status": "error", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "failed", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "failed", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}}}, "derived": {"is_final": true, "is_succeeded": false, "is_failed": true, "is_pending": false}}
+    },
+    {
+      "name": "refunds_create_unknown_status_is_pending",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 202, "headers": {}, "body": {"status": "pending", "is_simulated": true, "refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "brand_new_status", "missing": null}}}}
+      ],
+      "expect": {"result": {"refund": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "brand_new_status", "missing": null}}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "refunds_create_error_idempotency_conflict",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 409, "headers": {}, "body": {"status": "error", "refund": false, "code": "REFUND_IDEMPOTENCY_CONFLICT", "message": "Ten klucz wskazuje już inne żądanie zwrotu."}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "REFUND_IDEMPOTENCY_CONFLICT", "message": "Ten klucz wskazuje już inne żądanie zwrotu."}}
+    },
+    {
+      "name": "refunds_create_error_live_not_ready",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 422, "headers": {}, "body": {"status": "error", "refund": false, "code": "CONNECT_LIVE_REFUND_NOT_READY", "message": "Zwroty Connect są dostępne wyłącznie w sandboxie."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "CONNECT_LIVE_REFUND_NOT_READY", "message": "Zwroty Connect są dostępne wyłącznie w sandboxie."}}
+    },
+    {
+      "name": "refunds_create_error_in_progress",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 422, "headers": {}, "body": {"status": "error", "refund": false, "code": "REFUND_IN_PROGRESS", "message": "Płatność ma już niezakończony zwrot. Ponów tę samą operację."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "REFUND_IN_PROGRESS", "message": "Płatność ma już niezakończony zwrot. Ponów tę samą operację."}}
+    },
+    {
+      "name": "refunds_create_error_access_denied_by_seller",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 403, "headers": {}, "body": {"status": "error", "refund": false, "code": "CONNECT_REFUND_ACCESS_DENIED", "message": "Sprzedawca nie udzielił aktywnej delegacji do zwrotów."}}}
+      ],
+      "expect": {"error": {"class": "access_denied_error", "status": 403, "code": "CONNECT_REFUND_ACCESS_DENIED", "message": "Sprzedawca nie udzielił aktywnej delegacji do zwrotów."}}
+    },
+    {
+      "name": "refunds_create_error_transaction_not_found",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 404, "headers": {}, "body": {"status": "error", "refund": false, "code": "TRANSACTION_NOT_FOUND", "message": "Nie znaleziono płatności w tej relacji Connect."}}}
+      ],
+      "expect": {"error": {"class": "not_found_error", "status": 404, "code": "TRANSACTION_NOT_FOUND", "message": "Nie znaleziono płatności w tej relacji Connect."}}
+    },
+    {
+      "name": "refunds_create_error_rate_limited",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 429, "headers": {"Retry-After": "42", "X-RateLimit-Limit": "120", "X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1798106400"}, "body": {"status": "error", "message": "Too Many Requests", "error": "Too Many Requests"}}}
+      ],
+      "expect": {"error": {"class": "rate_limit_error", "status": 429, "message": "Too Many Requests", "retry_after": 42}}
+    },
+    {
+      "name": "refunds_create_200_without_refund_object_is_an_error",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "refund": true}}}
+      ],
+      "expect": {"error": {"class": "api_server_error", "status": 200, "code": null}}
+    },
+    {
+      "name": "refunds_create_422_with_refund_object_is_an_error",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/refund", "query": {}, "headers": {"On-Behalf-Of": "seller-0001", "Idempotency-Key": "refund-1001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 422, "headers": {}, "body": {"code": "EXAMPLE", "message": "Example", "refund": {"id": "x", "status": "failed"}}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "EXAMPLE", "message": "Example"}}
+    },
+    {
+      "name": "refunds_create_rejects_empty_key",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": ""}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create_rejects_key_with_space",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund 1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create_rejects_key_with_trailing_newline",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001\n"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create_rejects_key_over_100_characters",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create_rejects_empty_reference",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}, "idempotency_key": "refund-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_create_rejects_other_currency",
+      "call": {"service": "refunds", "method": "create", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000, "currency": "EUR"}, "idempotency_key": "refund-1001"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "refunds_preview_pending_funding",
+      "call": {"service": "refunds", "method": "preview", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000, "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000}]}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/check-refund-availability", "query": {}, "headers": {"On-Behalf-Of": "seller-0001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00", "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000}]}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "preview": {"can_request": true, "plan": {"model": "marketplace", "currency": "PLN", "refund_policy": "item_allocated", "refund_minor": 1000, "fee_refund_net_minor": 81, "fee_refund_vat_minor": 19, "fee_refund_gross_minor": 100, "fee_tax_code": "23", "seller_fee_adjustment_minor": -100, "seller_funding_minor": 900, "operator_funding_minor": 100, "dpay_fee_refund_net_minor": 0, "dpay_fee_refund_vat_minor": 0, "dpay_fee_refund_gross_minor": 0, "partner_remuneration_refund_minor": 0, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100, "cumulative_fee_vat_refunded_minor": 19, "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000, "fee_refund_gross_minor": 100, "fee_refund_vat_minor": 19, "fee_refund_net_minor": 81, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100}]}, "funding_status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 0}, "funds_reserved": false, "is_simulated": true}}}}
+      ],
+      "expect": {"result": {"preview": {"can_request": true, "reason": null, "funding_status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 0}, "plan": {"model": "marketplace", "currency": "PLN", "refund_policy": "item_allocated", "refund_minor": 1000, "fee_refund_net_minor": 81, "fee_refund_vat_minor": 19, "fee_refund_gross_minor": 100, "fee_tax_code": "23", "seller_fee_adjustment_minor": -100, "seller_funding_minor": 900, "operator_funding_minor": 100, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100, "cumulative_fee_vat_refunded_minor": 19, "item_refunds": [{"item_ref": "line-1", "amount_minor": 1000, "fee_refund_gross_minor": 100, "fee_refund_vat_minor": 19, "fee_refund_net_minor": 81, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100}]}, "refund_id": null, "status": null}}}
+    },
+    {
+      "name": "refunds_preview_full",
+      "call": {"service": "refunds", "method": "preview", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555"}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/check-refund-availability", "query": {}, "headers": {"On-Behalf-Of": "seller-0001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555"}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "preview": {"can_request": true, "plan": {"model": "marketplace", "currency": "PLN", "refund_policy": "proportional", "refund_minor": 1000, "fee_refund_net_minor": 81, "fee_refund_vat_minor": 19, "fee_refund_gross_minor": 100, "fee_tax_code": "23", "seller_fee_adjustment_minor": -100, "seller_funding_minor": 900, "operator_funding_minor": 100, "dpay_fee_refund_net_minor": 0, "dpay_fee_refund_vat_minor": 0, "dpay_fee_refund_gross_minor": 0, "partner_remuneration_refund_minor": 0, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100, "cumulative_fee_vat_refunded_minor": 19, "item_refunds": []}, "funding_status": "sufficient", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}, "funds_reserved": false, "is_simulated": true}}}}
+      ],
+      "expect": {"result": {"preview": {"can_request": true, "funding_status": "sufficient", "missing": {"seller_missing_minor": 0, "operator_missing_minor": 0}, "plan": {"model": "marketplace", "currency": "PLN", "refund_policy": "proportional", "refund_minor": 1000, "fee_refund_net_minor": 81, "fee_refund_vat_minor": 19, "fee_refund_gross_minor": 100, "fee_tax_code": "23", "seller_fee_adjustment_minor": -100, "seller_funding_minor": 900, "operator_funding_minor": 100, "cumulative_refunded_minor": 1000, "cumulative_fee_refunded_minor": 100, "cumulative_fee_vat_refunded_minor": 19, "item_refunds": []}}}}
+    },
+    {
+      "name": "refunds_preview_already_in_progress",
+      "call": {"service": "refunds", "method": "preview", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 1000}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/check-refund-availability", "query": {}, "headers": {"On-Behalf-Of": "seller-0001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "10.00"}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "preview": {"can_request": false, "reason": "REFUND_IN_PROGRESS", "refund_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 0}}}}}
+      ],
+      "expect": {"result": {"preview": {"can_request": false, "reason": "REFUND_IN_PROGRESS", "refund_id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "status": "pending_funding", "missing": {"seller_missing_minor": 900, "operator_missing_minor": 0}, "plan": null, "funding_status": null}}}
+    },
+    {
+      "name": "refunds_preview_amount_exceeded",
+      "call": {"service": "refunds", "method": "preview", "args": {"ref": "seller-0001", "request": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value_minor": 999900}}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/v1/pbl/check-refund-availability", "query": {}, "headers": {"On-Behalf-Of": "seller-0001"}, "body": {"transaction_id": "11111111-2222-4333-8444-555555555555", "value": "9999.00"}},
+         "response": {"status": 422, "headers": {}, "body": {"status": "error", "refund": false, "code": "REFUND_AMOUNT_EXCEEDED", "message": "The refund exceeds the remaining payment amount."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "REFUND_AMOUNT_EXCEEDED", "message": "The refund exceeds the remaining payment amount."}}
+    },
+    {
+      "name": "payouts_create",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}}}}
+      ],
+      "expect": {"result": {"status": "success", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
+      "name": "payouts_create_longest_key",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "success", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}}}}
+      ],
+      "expect": {"result": {"status": "success", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "succeeded", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": true, "is_succeeded": true, "is_failed": false, "is_pending": false}}
+    },
+    {
+      "name": "payouts_create_submitted_is_202",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 202, "headers": {}, "body": {"status": "pending", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "submitted", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}}}}
+      ],
+      "expect": {"result": {"status": "pending", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "submitted", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "payouts_create_failed_409_is_a_result",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 409, "headers": {}, "body": {"status": "error", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "failed", "amount": "90.00", "currency": "PLN", "account": null}}}}
+      ],
+      "expect": {"result": {"status": "error", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "failed", "amount": "90.00", "currency": "PLN", "account": null}, "available": null, "message": null}, "derived": {"is_final": true, "is_succeeded": false, "is_failed": true, "is_pending": false}}
+    },
+    {
+      "name": "payouts_create_unknown_status_is_pending",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 202, "headers": {}, "body": {"status": "pending", "is_simulated": true, "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "brand_new_status", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}}}}
+      ],
+      "expect": {"result": {"status": "pending", "payout": {"id": "0f8b7c1e-2d3a-4c5b-8e6f-7a8b9c0d1e2f", "status": "brand_new_status", "amount": "90.00", "currency": "PLN", "account": "PL20 •••• •••• •••• •••• •••• 0001"}, "available": null, "message": null}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "payouts_create_standard_queued",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "queued", "message": "Wypłata zlecona - zostanie przetworzona i wysłana na rachunek merchanta.", "available": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}}}}
+      ],
+      "expect": {"result": {"status": "queued", "message": "Wypłata zlecona - zostanie przetworzona i wysłana na rachunek merchanta.", "available": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}, "payout": null}, "derived": {"is_simulated": false, "is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "payouts_create_standard_sandbox",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "queued", "message": "Wypłata zlecona - zostanie przetworzona i wysłana na rachunek merchanta.", "available": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}, "simulated": true}}}
+      ],
+      "expect": {"result": {"status": "queued", "message": "Wypłata zlecona - zostanie przetworzona i wysłana na rachunek merchanta.", "available": {"transfer": 3480.5, "paysafecard": 0, "total": 3480.5, "currency": "PLN"}, "payout": null}, "derived": {"is_simulated": true, "is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "payouts_create_standard_in_progress",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 200, "headers": {}, "body": {"status": "in_progress", "message": "Wypłata jest już w toku."}}}
+      ],
+      "expect": {"result": {"status": "in_progress", "message": "Wypłata jest już w toku.", "payout": null, "available": null}, "derived": {"is_final": false, "is_succeeded": false, "is_failed": false, "is_pending": true}}
+    },
+    {
+      "name": "payouts_create_error_conflict",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 409, "headers": {}, "body": {"status": "error", "payout": false, "code": "PAYOUT_IN_PROGRESS", "message": "Example"}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": "PAYOUT_IN_PROGRESS", "message": "Example"}}
+    },
+    {
+      "name": "payouts_create_error_delegation_missing",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 403, "headers": {}, "body": {"status": "error", "payout": false, "code": "CONNECT_PAYOUT_DELEGATION_MISSING", "message": "Example"}}}
+      ],
+      "expect": {"error": {"class": "access_denied_error", "status": 403, "code": "CONNECT_PAYOUT_DELEGATION_MISSING", "message": "Example"}}
+    },
+    {
+      "name": "payouts_create_error_no_funds",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 422, "headers": {}, "body": {"status": "error", "payout": false, "code": "PAYOUT_NO_ELIGIBLE_FUNDS", "message": "Example"}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": "PAYOUT_NO_ELIGIBLE_FUNDS", "message": "Example"}}
+    },
+    {
+      "name": "payouts_create_error_standard_conflict",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 409, "headers": {}, "body": {"error": true, "message": "Example"}}}
+      ],
+      "expect": {"error": {"class": "api_error", "status": 409, "code": null, "message": "Example"}}
+    },
+    {
+      "name": "payouts_create_error_standard_no_balance",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "payout-1"}},
+      "exchanges": [
+        {"request": {"method": "POST", "host": "panel.dpay.pl", "path": "/api/partner/v1/merchants/shop-1001/payouts", "query": {}, "headers": {"Idempotency-Key": "payout-1"}, "body": {}},
+         "response": {"status": 422, "headers": {}, "body": {"error": true, "message": "Brak dostępnego salda do wypłaty."}}}
+      ],
+      "expect": {"error": {"class": "invalid_request_error", "status": 422, "code": null, "message": "Brak dostępnego salda do wypłaty."}}
+    },
+    {
+      "name": "payouts_create_rejects_empty_key",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": ""}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payouts_create_rejects_too_long_key",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payouts_create_rejects_key_with_slash",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "shop-1001", "idempotency_key": "a/b"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    },
+    {
+      "name": "payouts_create_rejects_unsafe_reference",
+      "call": {"service": "payouts", "method": "create", "args": {"ref": "a?b=c", "idempotency_key": "payout-1"}},
+      "exchanges": [],
+      "expect": {"error": {"class": "value_error"}}
+    }
+  ],
+  "webhooks": {
+    "now": 1796119500,
+    "event_types": {"partner": ["merchant.updated", "reverification.submitted", "invitation.identity_verified", "invitation.completed", "invitation.signed", "authorization.revoked", "connect.seller_agreement.accepted", "partner_payout.paid", "partner_payout.declined"], "merchant": ["payment.succeeded", "payment.failed", "payment.captured", "refund.succeeded", "refund.failed", "recurring_payment.activated", "recurring_payment.canceled", "recurring_payment.expired", "recurring_payment.declined", "payout.paid", "payout.failed"]},
+    "deliveries": [
+      {
+        "name": "refund_succeeded_with_uuid",
+        "headers": {"webhook-id": "evt_01kexamp000000000000000003", "webhook-timestamp": "1796119500", "webhook-signature": "v1,WT1jE2+IXvO6qHgePhsW4RtgUQMJI4/hZR5wHb38nVw="},
+        "raw_body": "{\"id\":\"evt_01kexamp000000000000000003\",\"type\":\"refund.succeeded\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":\"Connect sandbox seller-0001\",\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"refund\",\"id\":\"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\",\"payment\":\"11111111-2222-4333-8444-555555555555\",\"status\":\"succeeded\",\"amount\":1000,\"currency\":\"PLN\",\"created\":\"2026-12-01T11:00:00Z\",\"succeeded_at\":\"2026-12-01T11:00:01Z\",\"failure\":null}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp000000000000000003", "type": "refund.succeeded", "livemode": false, "service": "Connect sandbox seller-0001", "merchant_ref": "seller-0001", "object_type": "refund", "object": {"id": "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "payment": "11111111-2222-4333-8444-555555555555", "status": "succeeded", "amount": 1000, "currency": "PLN", "created": "2026-12-01T11:00:00Z", "succeeded_at": "2026-12-01T11:00:01Z", "failure": null}}
+      },
+      {
+        "name": "merchant_updated",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000b", "webhook-timestamp": "1796119500", "webhook-signature": "v1,3WiSngQH7fruqabZ7i7qIKyF5YdXN3kK3Dlk6/FFBzA="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000b\",\"type\":\"merchant.updated\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"merchant\",\"id\":\"seller-0001\",\"status\":\"completed\",\"channel\":\"example-channel\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000b", "type": "merchant.updated", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "merchant", "object": {"id": "seller-0001", "status": "completed", "channel": "example-channel"}}
+      },
+      {
+        "name": "reverification_submitted",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000c", "webhook-timestamp": "1796119500", "webhook-signature": "v1,a1CorQ3tZ/jPhDBYYBeX9cBnIqv/OW/byLgbjz/38q8="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000c\",\"type\":\"reverification.submitted\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"reverification\",\"id\":\"200\",\"status\":\"submitted\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000c", "type": "reverification.submitted", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "reverification", "object": {"id": "200", "status": "submitted"}}
+      },
+      {
+        "name": "invitation_identity_verified",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000d", "webhook-timestamp": "1796119500", "webhook-signature": "v1,2FkTFRusBI8EjI9N71k6zw3yWNmvG/80VVAGiWQr6cg="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000d\",\"type\":\"invitation.identity_verified\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"invitation\",\"id\":\"invitation-0001\",\"role\":\"representative\",\"status\":\"identity_verified\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000d", "type": "invitation.identity_verified", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "invitation", "object": {"id": "invitation-0001", "role": "representative", "status": "identity_verified"}}
+      },
+      {
+        "name": "invitation_completed",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000e", "webhook-timestamp": "1796119500", "webhook-signature": "v1,HLcPlVHmPW0GEJD3oNEBfVoACwBKq+eHXyGHlEY0zSA="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000e\",\"type\":\"invitation.completed\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"invitation\",\"id\":\"invitation-0001\",\"role\":\"representative\",\"status\":\"completed\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000e", "type": "invitation.completed", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "invitation", "object": {"id": "invitation-0001", "role": "representative", "status": "completed"}}
+      },
+      {
+        "name": "invitation_signed",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000f", "webhook-timestamp": "1796119500", "webhook-signature": "v1,kokCNjhKef9k7j0AoZz29Oi9gJhsSPvHdpUEkuqebkc="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000f\",\"type\":\"invitation.signed\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"invitation\",\"id\":\"invitation-0001\",\"role\":\"representative\",\"status\":\"completed\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000f", "type": "invitation.signed", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "invitation", "object": {"id": "invitation-0001", "role": "representative", "status": "completed"}}
+      },
+      {
+        "name": "authorization_revoked",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000g", "webhook-timestamp": "1796119500", "webhook-signature": "v1,TANzQFx0jp2jTBGFgHYG95dDfo/BSyu91e8xq6pkUOM="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000g\",\"type\":\"authorization.revoked\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"authorization\",\"status\":\"revoked\",\"revoked_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000g", "type": "authorization.revoked", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "authorization", "object": {"status": "revoked", "revoked_at": "2026-12-01T10:05:00Z"}}
+      },
+      {
+        "name": "connect_seller_agreement_accepted",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000h", "webhook-timestamp": "1796119500", "webhook-signature": "v1,VN/G2KemKBfgaf9FWQdhHlxwrDoskEpbc9ME2nZDZJk="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000h\",\"type\":\"connect.seller_agreement.accepted\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"connect_seller_agreement\",\"id\":\"300\",\"status\":\"accepted\",\"channel\":\"example-channel\",\"accepted_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000h", "type": "connect.seller_agreement.accepted", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "connect_seller_agreement", "object": {"id": "300", "status": "accepted", "channel": "example-channel", "accepted_at": "2026-12-01T10:05:00Z"}}
+      },
+      {
+        "name": "partner_payout_paid",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000j", "webhook-timestamp": "1796119500", "webhook-signature": "v1,tmzP2j79FFhKqPx8DYPzZ3K0Abk9EPEtvXNLj4ciid4="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000j\",\"type\":\"partner_payout.paid\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"data\":{\"object\":{\"object\":\"partner_payout\",\"id\":\"500\",\"amount\":43000,\"currency\":\"PLN\",\"status\":\"paid\",\"paid_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000j", "type": "partner_payout.paid", "livemode": false, "service": null, "merchant_ref": null, "object_type": "partner_payout", "object": {"id": "500", "amount": 43000, "currency": "PLN", "status": "paid", "paid_at": "2026-12-01T10:05:00Z"}}
+      },
+      {
+        "name": "partner_payout_declined",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000k", "webhook-timestamp": "1796119500", "webhook-signature": "v1,0RGEBx3XdrP7XCUFXkGQ48YDfe2YqVFuHf23tGPheSI="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000k\",\"type\":\"partner_payout.declined\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"data\":{\"object\":{\"object\":\"partner_payout\",\"id\":\"500\",\"amount\":43000,\"currency\":\"PLN\",\"status\":\"declined\",\"paid_at\":null}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000k", "type": "partner_payout.declined", "livemode": false, "service": null, "merchant_ref": null, "object_type": "partner_payout", "object": {"id": "500", "amount": 43000, "currency": "PLN", "status": "declined", "paid_at": null}}
+      },
+      {
+        "name": "invitation_completed_without_external_ref",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000e", "webhook-timestamp": "1796119500", "webhook-signature": "v1,FslQgZ/Cmd6au8ZKPWtbX4EyPLzpA8EySd2T8Me9d3Q="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000e\",\"type\":\"invitation.completed\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"invitation\",\"id\":null,\"role\":\"representative\",\"status\":\"completed\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000e", "type": "invitation.completed", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "invitation", "object": {"id": null, "role": "representative", "status": "completed"}}
+      },
+      {
+        "name": "merchant_updated_unknown_status",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000b", "webhook-timestamp": "1796119500", "webhook-signature": "v1,9fD6/9l0UNvdQdM/o4E7E/OBPkDrlXpk4yzoqk2iF20="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000b\",\"type\":\"merchant.updated\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"merchant_ref\":\"seller-0001\",\"data\":{\"object\":{\"object\":\"merchant\",\"id\":\"seller-0001\",\"status\":\"brand_new_status\",\"channel\":\"example-channel\",\"extra\":[1]}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000b", "type": "merchant.updated", "livemode": false, "service": null, "merchant_ref": "seller-0001", "object_type": "merchant", "object": {"id": "seller-0001", "status": "brand_new_status", "channel": "example-channel"}}
+      },
+      {
+        "name": "two_signatures_during_rotation",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000j", "webhook-timestamp": "1796119500", "webhook-signature": "v1,tmzP2j79FFhKqPx8DYPzZ3K0Abk9EPEtvXNLj4ciid4= v1,cHxXS6i+TA0JyYt/W04f+LaBKbduPwi9AkQaRyfVSSg="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000j\",\"type\":\"partner_payout.paid\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"data\":{\"object\":{\"object\":\"partner_payout\",\"id\":\"500\",\"amount\":43000,\"currency\":\"PLN\",\"status\":\"paid\",\"paid_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMiE="],
+        "expect": {"id": "evt_01kexamp00000000000000000j", "type": "partner_payout.paid", "livemode": false, "service": null, "merchant_ref": null, "object_type": "partner_payout", "object": {"id": "500", "amount": 43000, "currency": "PLN", "status": "paid", "paid_at": "2026-12-01T10:05:00Z"}}
+      },
+      {
+        "name": "one_url_with_two_secrets",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000j", "webhook-timestamp": "1796119500", "webhook-signature": "v1,tmzP2j79FFhKqPx8DYPzZ3K0Abk9EPEtvXNLj4ciid4="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000j\",\"type\":\"partner_payout.paid\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"data\":{\"object\":{\"object\":\"partner_payout\",\"id\":\"500\",\"amount\":43000,\"currency\":\"PLN\",\"status\":\"paid\",\"paid_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMiE=", "whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMSE="],
+        "expect": {"id": "evt_01kexamp00000000000000000j", "type": "partner_payout.paid", "livemode": false, "service": null, "merchant_ref": null, "object_type": "partner_payout", "object": {"id": "500", "amount": 43000, "currency": "PLN", "status": "paid", "paid_at": "2026-12-01T10:05:00Z"}}
+      },
+      {
+        "name": "secret_of_another_address",
+        "headers": {"webhook-id": "evt_01kexamp00000000000000000j", "webhook-timestamp": "1796119500", "webhook-signature": "v1,tmzP2j79FFhKqPx8DYPzZ3K0Abk9EPEtvXNLj4ciid4="},
+        "raw_body": "{\"id\":\"evt_01kexamp00000000000000000j\",\"type\":\"partner_payout.paid\",\"api_version\":\"2026-10-01\",\"created\":\"2026-12-01T10:05:00Z\",\"livemode\":false,\"service\":null,\"data\":{\"object\":{\"object\":\"partner_payout\",\"id\":\"500\",\"amount\":43000,\"currency\":\"PLN\",\"status\":\"paid\",\"paid_at\":\"2026-12-01T10:05:00Z\"}}}",
+        "secrets": ["whsec_ZXhhbXBsZS1zZWNyZXQtMDAwMDAwMDAwMDAwMDAwMiE="],
+        "expect": {"error": {"class": "signature_verification_error"}}
+      }
+    ]
+  }
+}
