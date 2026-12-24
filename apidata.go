@@ -199,3 +199,63 @@ func currencyCode(data map[string]any, key string, fallback Currency) Currency {
 	}
 	return fallback
 }
+
+// isTrue reports whether data[key] is the JSON value true (unlike boolField).
+func isTrue(data map[string]any, key string) bool {
+	value, _ := data[key].(bool)
+	return value
+}
+
+// optionalBool returns data[key] when it is a JSON boolean, else nil.
+func optionalBool(data map[string]any, key string) *bool {
+	if value, ok := data[key].(bool); ok {
+		return &value
+	}
+	return nil
+}
+
+// jsonIntOrZero returns data[key] when it is a JSON integer, else 0 (unlike intField).
+func jsonIntOrZero(data map[string]any, key string) int64 {
+	value, _ := jsonInt(data[key])
+	return value
+}
+
+// decimalMoney returns an amount sent as a JSON number in major units, in the
+// currency of the same object; 0 when missing.
+func decimalMoney(data map[string]any, key string) Money {
+	return moneyField(data, key, objectCurrency(data))
+}
+
+// decimalString returns a decimal amount in major units as a string. The API may
+// send it as a string or as a JSON number, which is written with 2 decimal
+// places; "0.00" when missing.
+func decimalString(data map[string]any, key string) string {
+	switch value := data[key].(type) {
+	case string:
+		if value != "" {
+			return value
+		}
+	case float64:
+		return strconv.FormatFloat(value, 'f', 2, 64)
+	}
+	return "0.00"
+}
+
+// model builds the model of the object data[key], nil when the API sent none.
+func model[T any](data map[string]any, key string, build func(map[string]any) *T) *T {
+	if object := objectOrNil(data, key); object != nil {
+		return build(object)
+	}
+	return nil
+}
+
+// models builds the models of the objects in the list data[key].
+func models[T any](data map[string]any, key string, build func(map[string]any) *T) []*T {
+	list := []*T{}
+	for _, item := range arrayField(data, key) {
+		if object, ok := phpArray(item); ok {
+			list = append(list, build(object))
+		}
+	}
+	return list
+}

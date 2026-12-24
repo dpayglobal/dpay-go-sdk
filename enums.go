@@ -181,13 +181,27 @@ const (
 	WebhookEventTypeRecurringPaymentDeclined  WebhookEventType = "recurring_payment.declined"
 	WebhookEventTypePayoutPaid                WebhookEventType = "payout.paid"
 	WebhookEventTypePayoutFailed              WebhookEventType = "payout.failed"
+
+	// Events sent only to a dpay Connect partner (PartnerEventTypes).
+
+	WebhookEventTypeMerchantUpdated                WebhookEventType = "merchant.updated"
+	WebhookEventTypeReverificationSubmitted        WebhookEventType = "reverification.submitted"
+	WebhookEventTypeInvitationIdentityVerified     WebhookEventType = "invitation.identity_verified"
+	WebhookEventTypeInvitationCompleted            WebhookEventType = "invitation.completed"
+	WebhookEventTypeInvitationSigned               WebhookEventType = "invitation.signed"
+	WebhookEventTypeAuthorizationRevoked           WebhookEventType = "authorization.revoked"
+	WebhookEventTypeConnectSellerAgreementAccepted WebhookEventType = "connect.seller_agreement.accepted"
+	WebhookEventTypePartnerPayoutPaid              WebhookEventType = "partner_payout.paid"
+	WebhookEventTypePartnerPayoutDeclined          WebhookEventType = "partner_payout.declined"
+
 	// WebhookEventTypeWebhookTest is sent by the test button of an endpoint in the panel.
 	WebhookEventTypeWebhookTest WebhookEventType = "webhook.test"
 )
 
 // Valid reports whether the value is one of the known event types.
 func (t WebhookEventType) Valid() bool {
-	return t == WebhookEventTypeWebhookTest || containsEventType(MerchantEventTypes(), t)
+	return t == WebhookEventTypeWebhookTest || containsEventType(MerchantEventTypes(), t) ||
+		containsEventType(PartnerEventTypes(), t)
 }
 
 // RedirectType tells the merchant what to do with a card payment result.
@@ -510,4 +524,173 @@ const (
 	PayoutObjectStatusPending PayoutObjectStatus = "pending"
 	PayoutObjectStatusPaid    PayoutObjectStatus = "paid"
 	PayoutObjectStatusFailed  PayoutObjectStatus = "failed"
+)
+
+// OnboardingStatus is the state of the onboarding of a dpay Connect seller. The
+// list is open: treat an unknown value as "in progress".
+type OnboardingStatus string
+
+// Onboarding statuses.
+const (
+	// OnboardingStatusStarted: draft created, contact not verified.
+	OnboardingStatusStarted    OnboardingStatus = "started"
+	OnboardingStatusInProgress OnboardingStatus = "in_progress"
+	// OnboardingStatusAwaitingSignature: agreement ready, nobody signed yet.
+	OnboardingStatusAwaitingSignature OnboardingStatus = "awaiting_signature"
+	OnboardingStatusPartiallySigned   OnboardingStatus = "partially_signed"
+	// OnboardingStatusAgreementSigned: all signatures collected.
+	OnboardingStatusAgreementSigned OnboardingStatus = "agreement_signed"
+	// OnboardingStatusPendingTransfer: waiting for the activation payment.
+	OnboardingStatusPendingTransfer OnboardingStatus = "pending_transfer"
+	// OnboardingStatusCompleted: account active.
+	OnboardingStatusCompleted   OnboardingStatus = "completed"
+	OnboardingStatusUnderReview OnboardingStatus = "under_review"
+	// OnboardingStatusBlocked: blocked, or the relationship has ended (also after completed).
+	OnboardingStatusBlocked OnboardingStatus = "blocked"
+)
+
+// NextActionType is what a dpay Connect seller has to do next. The list is open.
+type NextActionType string
+
+// Next action types.
+const (
+	NextActionTypeContinueOnboarding         NextActionType = "continue_onboarding"
+	NextActionTypeSignConnectSellerAgreement NextActionType = "sign_connect_seller_agreement"
+	NextActionTypeAwaitConnectActivation     NextActionType = "await_connect_activation"
+)
+
+// InvitationRole is the role of a person invited to an onboarding.
+type InvitationRole string
+
+// Invitation roles.
+const (
+	InvitationRoleRepresentative  InvitationRole = "representative"
+	InvitationRoleBeneficialOwner InvitationRole = "beneficial_owner"
+)
+
+// InvitationStatus is the state of an invitation. The list is open.
+type InvitationStatus string
+
+// Invitation statuses.
+const (
+	InvitationStatusPending            InvitationStatus = "pending"
+	InvitationStatusContactVerified    InvitationStatus = "contact_verified"
+	InvitationStatusIdentityInProgress InvitationStatus = "identity_in_progress"
+	InvitationStatusIdentityVerified   InvitationStatus = "identity_verified"
+	InvitationStatusCompleted          InvitationStatus = "completed"
+	InvitationStatusExpired            InvitationStatus = "expired"
+	InvitationStatusCancelled          InvitationStatus = "cancelled"
+)
+
+// ConnectDocumentType is the type of a document uploaded to an onboarding.
+type ConnectDocumentType string
+
+// Document types.
+const (
+	ConnectDocumentTypePowerOfAttorney    ConnectDocumentType = "power_of_attorney"
+	ConnectDocumentTypeIDCard             ConnectDocumentType = "id_card"
+	ConnectDocumentTypePassport           ConnectDocumentType = "passport"
+	ConnectDocumentTypeBeneficialOwnerDoc ConnectDocumentType = "beneficial_owner_doc"
+	ConnectDocumentTypeKRS                ConnectDocumentType = "krs"
+	ConnectDocumentTypeCEIDG              ConnectDocumentType = "ceidg"
+	ConnectDocumentTypeOther              ConnectDocumentType = "other"
+)
+
+// IdentityDocumentType is the document_type of ConnectIdentity. A passport has
+// another number here than in BeneficiaryDocumentType.
+type IdentityDocumentType int
+
+// Identity document types.
+const (
+	IdentityDocumentTypeIDCard        IdentityDocumentType = 1
+	IdentityDocumentTypeResidenceCard IdentityDocumentType = 2
+	IdentityDocumentTypePassport      IdentityDocumentType = 3
+)
+
+// BeneficiaryDocumentType is the document_type of ConnectBeneficiary. A passport
+// has another number here than in IdentityDocumentType.
+type BeneficiaryDocumentType int
+
+// Beneficiary document types.
+const (
+	BeneficiaryDocumentTypeIDCard   BeneficiaryDocumentType = 1
+	BeneficiaryDocumentTypePassport BeneficiaryDocumentType = 4
+)
+
+// ActivationBankPurpose selects the banks returned by Activation.Banks.
+type ActivationBankPurpose string
+
+// Purposes of the list of banks.
+const (
+	// ActivationBankPurposePayment lists banks for the activation payment (the default).
+	ActivationBankPurposePayment ActivationBankPurpose = "activation_payment"
+	// ActivationBankPurposeAccountOwnership lists banks for Activation.VerifyOwner.
+	ActivationBankPurposeAccountOwnership ActivationBankPurpose = "account_ownership"
+)
+
+// AccountVariant selects the retail or the company site of a bank.
+type AccountVariant string
+
+// Account variants.
+const (
+	AccountVariantRetail  AccountVariant = "retail"
+	AccountVariantCompany AccountVariant = "company"
+)
+
+// MerchantTransactionStatus is the status code of a ledger row of a dpay Connect seller.
+type MerchantTransactionStatus int
+
+// Merchant transaction statuses.
+const (
+	// MerchantTransactionStatusCanceled: expired or canceled.
+	MerchantTransactionStatusCanceled   MerchantTransactionStatus = -1
+	MerchantTransactionStatusCreated    MerchantTransactionStatus = 0
+	MerchantTransactionStatusPaid       MerchantTransactionStatus = 1
+	MerchantTransactionStatusProcessing MerchantTransactionStatus = 2
+	MerchantTransactionStatusCaptured   MerchantTransactionStatus = 3
+)
+
+// ConnectRefundStatus is the status of a dpay Connect refund. The list is open.
+type ConnectRefundStatus string
+
+// Connect refund statuses. Only succeeded and failed are final.
+const (
+	ConnectRefundStatusSucceeded ConnectRefundStatus = "succeeded"
+	ConnectRefundStatusFailed    ConnectRefundStatus = "failed"
+	// ConnectRefundStatusPendingFunding: money is missing, see ConnectRefund.Missing.
+	ConnectRefundStatusPendingFunding ConnectRefundStatus = "pending_funding"
+	ConnectRefundStatusSubmitted      ConnectRefundStatus = "submitted"
+	// ConnectRefundStatusPendingReconciliation: the outcome is not known yet; do
+	// not order the refund again with another key.
+	ConnectRefundStatusPendingReconciliation ConnectRefundStatus = "pending_reconciliation"
+	ConnectRefundStatusReserved              ConnectRefundStatus = "reserved"
+)
+
+// ConnectPayoutStatus is the status of a payout object of dpay Connect. The list is open.
+type ConnectPayoutStatus string
+
+// Connect payout statuses. Only succeeded and failed are final.
+const (
+	ConnectPayoutStatusSucceeded             ConnectPayoutStatus = "succeeded"
+	ConnectPayoutStatusSubmitted             ConnectPayoutStatus = "submitted"
+	ConnectPayoutStatusPendingReconciliation ConnectPayoutStatus = "pending_reconciliation"
+	ConnectPayoutStatusFailed                ConnectPayoutStatus = "failed"
+)
+
+// Statuses of the webhook objects sent only to a dpay Connect partner that have
+// one known value.
+const (
+	ReverificationObjectStatusSubmitted        = "submitted"
+	AuthorizationObjectStatusRevoked           = "revoked"
+	ConnectSellerAgreementObjectStatusAccepted = "accepted"
+)
+
+// PartnerPayoutObjectStatus is the status of a partner_payout object in a webhook event.
+type PartnerPayoutObjectStatus string
+
+// Partner payout object statuses.
+const (
+	PartnerPayoutObjectStatusPending  PartnerPayoutObjectStatus = "pending"
+	PartnerPayoutObjectStatusPaid     PartnerPayoutObjectStatus = "paid"
+	PartnerPayoutObjectStatusDeclined PartnerPayoutObjectStatus = "declined"
 )

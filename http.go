@@ -15,7 +15,9 @@ import (
 
 // HTTPDoer is the transport the client sends requests through. *http.Client
 // satisfies it, which is the point: retries, proxies and instrumentation are
-// configured with a custom http.Client or RoundTripper.
+// configured with a custom http.Client or RoundTripper. Requests of a
+// ConnectClient carry the partner API key in the Authorization header: do not log
+// their headers.
 type HTTPDoer interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -63,8 +65,8 @@ var headerNamePattern = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
 // send performs the request. Extra headers go after Accept and User-Agent; a
 // name outside [A-Za-z0-9-] or a value with a control character (header
 // injection) is rejected before anything is sent.
-func (c *Client) send(ctx context.Context, method, host, path string, body []byte, extraHeaders ...requestHeader) (apiResponse, error) {
-	base := c.baseURLs.Resolve(host)
+func (t *transport) send(ctx context.Context, method, host, path string, body []byte, extraHeaders ...requestHeader) (apiResponse, error) {
+	base := t.baseURLs.Resolve(host)
 	if base == "" {
 		return apiResponse{}, newValidationError(`Unknown API host "` + host + `"`)
 	}
@@ -91,8 +93,17 @@ func (c *Client) send(ctx context.Context, method, host, path string, body []byt
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
+	if t.apiKey != nil {
+		request.Header.Set("Authorization", "Bearer "+t.apiKey())
+	}
+	if request.Header.Get(idempotencyKeyHeader) != "" {
+		// net/http repeats a request with this header on its own when a reused
+		// connection breaks. A request that moves money is repeated only by the
+		// caller; without GetBody the transport cannot do it.
+		request.GetBody = nil
+	}
 
-	response, err := c.httpClient.Do(request)
+	response, err := t.httpClient.Do(request)
 	if err != nil {
 		return apiResponse{}, newTransportError("request failed", err)
 	}
@@ -112,16 +123,16 @@ func (c *Client) send(ctx context.Context, method, host, path string, body []byt
 	return apiResponse{status: response.StatusCode, headers: headers, body: payload}, nil
 }
 
-func (c *Client) sendBody(ctx context.Context, method, host, path string, body *wire.Body, extraHeaders ...requestHeader) (apiResponse, error) {
+func (t *transport) sendBody(ctx context.Context, method, host, path string, body *wire.Body, extraHeaders ...requestHeader) (apiResponse, error) {
 	encoded, err := php.Encode(body, false)
 	if err != nil {
 		return apiResponse{}, newTransportError("Unable to encode request body as JSON", err)
 	}
-	return c.send(ctx, method, host, path, encoded, extraHeaders...)
+	return t.send(ctx, method, host, path, encoded, extraHeaders...)
 }
 
-func (c *Client) postJSONObject(ctx context.Context, host, path string, body *wire.Body, extraHeaders ...requestHeader) (map[string]any, error) {
-	response, err := c.sendBody(ctx, "POST", host, path, body, extraHeaders...)
+func (t *transport) postJSONObject(ctx context.Context, host, path string, body *wire.Body, extraHeaders ...requestHeader) (map[string]any, error) {
+	response, err := t.sendBody(ctx, "POST", host, path, body, extraHeaders...)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +142,8 @@ func (c *Client) postJSONObject(ctx context.Context, host, path string, body *wi
 	return decodeObjectOrFail(response)
 }
 
-func (c *Client) postJSONArray(ctx context.Context, host, path string, body *wire.Body) ([]any, error) {
-	response, err := c.sendBody(ctx, "POST", host, path, body)
+func (t *transport) postJSONArray(ctx context.Context, host, path string, body *wire.Body) ([]any, error) {
+	response, err := t.sendBody(ctx, "POST", host, path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -142,8 +153,8 @@ func (c *Client) postJSONArray(ctx context.Context, host, path string, body *wir
 	return decodeArrayOrFail(response)
 }
 
-func (c *Client) getJSONArray(ctx context.Context, host, path string) ([]any, error) {
-	response, err := c.send(ctx, "GET", host, path, nil)
+func (t *transport) getJSONArray(ctx context.Context, host, path string) ([]any, error) {
+	response, err := t.send(ctx, "GET", host, path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -153,8 +164,8 @@ func (c *Client) getJSONArray(ctx context.Context, host, path string) ([]any, er
 	return decodeArrayOrFail(response)
 }
 
-func (c *Client) getText(ctx context.Context, host, path string) (string, error) {
-	response, err := c.send(ctx, "GET", host, path, nil)
+func (t *transport) getText(ctx context.Context, host, path string) (string, error) {
+	response, err := t.send(ctx, "GET", host, path, nil)
 	if err != nil {
 		return "", err
 	}
@@ -181,9 +192,15 @@ func decodeArrayOrFail(response apiResponse) ([]any, error) {
 }
 
 func invalidJSONError(response apiResponse) *APIError {
+	return unexpectedResponseError("Invalid JSON in API response", response)
+}
+
+// unexpectedResponseError reports a response the SDK cannot use although its
+// status is not an error: the outcome of the request is unknown.
+func unexpectedResponseError(message string, response apiResponse) *APIError {
 	return &APIError{
 		kind:        ErrServer,
-		message:     "Invalid JSON in API response",
+		message:     message,
 		HTTPStatus:  response.status,
 		FieldErrors: map[string][]string{},
 		RawBody:     string(response.body),

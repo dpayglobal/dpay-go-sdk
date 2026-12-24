@@ -28,6 +28,26 @@ Wersja dogania dokumentację API dpay (OpenAPI 1.6.0) i działa z obecnym API - 
 
 ### Added
 
+- **dpay Connect** - `dpay.NewConnect()` i `ConnectClient` dla platform działających w imieniu sprzedawców (klucz API
+  partnera zamiast nazwy serwisu i Secret Hash):
+  - `Consents`, `Onboarding` (szkic, segmenty danych, dokumenty, beneficjenci, `Finalize()`), `Invitations`
+    i `Activation`;
+  - `Merchants`: lista, saldo, transakcje, rozliczenia i `AccountFrame()`; listy mają metody ze stronami
+    (`CursorPage`) i z iteratorem (`CursorIterator`);
+  - `Payments.Register()` w imieniu sprzedawcy - ten sam `RegisterPaymentRequest`, opcjonalna opłata partnera
+    `ConnectFee`; `Client` odrzuca żądanie z tą opłatą;
+  - `Refunds.Create()` i `Preview()` oraz `Payouts.Create()`; nieudany zwrot i nieudana wypłata (HTTP 409)
+    to wynik, nie błąd;
+  - klucz idempotencji jest wymaganym argumentem, a `RegisteredPayment.IsIdempotentReplay()`
+    i `PaymentRejectedError.IdempotentReplay` rozpoznają odpowiedź powtórzoną (`Idempotent-Replay`). Żądania
+    z kluczem nie powtarza też sam `net/http` po zerwanym połączeniu.
+- Webhooki partnera: 9 typów zdarzeń w `PartnerEventTypes()` oraz `WebhookEvent.Merchant()`, `Reverification()`,
+  `Authorization()`, `ConnectSellerAgreement()`, `Invitation()` i `PartnerPayout()`. API zdarzeń i `WebhookTarget`
+  przyjmują nadal tylko typy sprzedawcy.
+- `APIError.ErrorCode` i komunikat także z błędu zagnieżdżonego `{"error": {"code", "message"}}`.
+- `dpay.Ptr()` - wskaźnik do wartości dowolnego typu dla pól opcjonalnych, np. `dpay.Ptr(dpay.PLN(500))`.
+- `testdata/connect_vectors.json`: wspólne przypadki dpay Connect dla wszystkich SDK dpay (żądania, odpowiedzi,
+  błędy i webhooki; format w kluczu `_format`).
 - IPN `alias_update` (BLIK OneClick i płatności cykliczne): `VerifyIPN()` weryfikuje podpis
   `sha256(id . hash . type . version)`, `IPNTypeAliasUpdate`, `IPNEvent.IsAliasUpdate()` i `AliasUpdate()`
   (`AliasUpdate` z typami `AliasChangeType`, `AliasType` i `AliasStatus`).

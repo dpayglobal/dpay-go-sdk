@@ -36,6 +36,34 @@ func ExampleClient() {
 	}
 }
 
+func ExampleConnectClient() {
+	connect, err := dpay.NewConnect("dp_test_EXAMPLE0000000000000000000Fake2z0WAs")
+	if err != nil {
+		panic(err)
+	}
+
+	// Store the key before sending: after a network error repeat the call with the same one.
+	payment, err := connect.Payments.Register(context.Background(), "seller-42", &dpay.RegisterPaymentRequest{
+		Amount:          dpay.PLN(10000),
+		TransactionType: dpay.TransactionTypeTransfers,
+		URLs: dpay.ReturnURLs{
+			Success: "https://platforma.pl/sukces",
+			Fail:    "https://platforma.pl/blad",
+		},
+		ConnectFee: &dpay.ConnectFee{Amount: dpay.Ptr(dpay.PLN(500))},
+	}, "order-1234-1")
+
+	var rejected *dpay.PaymentRejectedError
+	if errors.As(err, &rejected) {
+		fmt.Println("declined, a new attempt needs a new key")
+		return
+	}
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println("redirect to", payment.RedirectURL())
+}
+
 func ExampleVerifyIPN() {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)

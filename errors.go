@@ -109,6 +109,10 @@ type PaymentRejectedError struct {
 	TransactionID string
 	// ErrorDescription is the provider's description of the decline, empty when it sent none.
 	ErrorDescription string
+	// IdempotentReplay is true when the API repeated the decline of an earlier
+	// request with the same idempotency key (ConnectClient only) - a new attempt
+	// needs a new key.
+	IdempotentReplay bool
 }
 
 // Unwrap exposes the embedded APIError to errors.As.
